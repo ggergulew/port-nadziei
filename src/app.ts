@@ -27,11 +27,11 @@ export const app = {
   act(err: string | null, ok = 'place', ev: Ev[] = []): boolean { for (const e of ev) this.note(e.text, e.kind); if (err) { play('error'); this.note(err, 'bad'); this.refresh(); return false; } play(ok); this.save(); this.refresh(); return true; },
   note(text: string, kind: Ev['kind'] = 'info') { if (this.notes.some((n) => n.text === text)) return; this.notes.push({ text, kind }); if (this.notes.length > 5) this.notes.shift(); },
   endTurn() {
-    if (!this.playing || this.battle || this.g.over) return; const ev = R.endTurn(this.g); play('bell'); this.events = ev;
+    if (!this.playing || this.battle || this.g.over) return; const ev = R.endTurn(this.g); play('bell'); this.events = ev; this.notes = [];
     const rank: Record<string, number> = { over: 0, raid: 1, tax: 2, father: 3, envoy: 4, ship: 5, battle: 6, built: 7, bad: 8, good: 9, info: 10 }; [...ev].sort((a, b) => rank[a.kind] - rank[b.kind]).slice(0, 4).forEach((e) => this.note(e.text, e.kind));
     if (ev.some((e) => e.kind === 'raid')) play('alarm'); for (const f of this.onTurn) f(ev); this.save(); this.refresh();
   },
-  go(s: SpotId) { const [x, y, z, yaw] = SPOT[s]; this.spot = s; goTo(x, y, z, yaw, { map: -0.42, colony: -0.55, fort: -0.2, tent: -0.16 }[s as string] ?? -0.1); play('whoosh', 0.35); },
+  go(s: SpotId) { const [x, y, z, yaw] = SPOT[s]; this.spot = s; goTo(x, y, z, yaw, { map: -0.42, colony: -0.55, fort: -0.3, tent: -0.16 }[s as string] ?? -0.1); play('whoosh', 0.35); },
 };
 const v = new Vector3();
 /** Najbliższe miejsce, w którym stoi gracz. */

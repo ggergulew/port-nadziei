@@ -471,7 +471,8 @@ export function endTurn(g: Game): Ev[] {
   // 9. sąsiedzi
   for (const v of g.villages) mood(g, v.id, has(g, 'casas') ? 0.3 : g.people.length > 10 ? -0.8 : -0.3);
   const angry = g.villages.find((v) => v.mood < 15); if (angry && rnd(g) < 0.25) { const k = GOODS.reduce((a, b) => (g.goods[b] > g.goods[a] ? b : a)); const n = Math.floor(g.goods[k] / 2); g.goods[k] -= n; angry.mood += 12; ev.push({ kind: 'bad', text: `${angry.tribe} zabiera z magazynu ${GOOD[k].name.toLowerCase()}: ${n}.` }); }
-  if (g.deal) { refuseDeal(g); g.nextEnvoy = g.turn + 2; }
+  // wysłannik czeka 2-3 lata, żeby zdążyć zejść do namiotu
+  if (g.deal && g.turn >= g.nextEnvoy - 1) { const n = g.villages[g.deal.village].name; refuseDeal(g); ev.push({ kind: 'info', text: `Wysłannik osady ${n} nie doczekał się rozmowy i odszedł.` }); }
   if (!g.deal && g.turn >= g.nextEnvoy) { g.deal = makeDeal(g); g.nextEnvoy = g.turn + ri(g, 3, 5); if (g.deal) ev.push({ kind: 'envoy', text: `Wysłannik osady ${g.villages[g.deal.village].name} czeka w namiocie.` }); }
   // 10. król
   if (!g.war && g.turn >= g.nextTax && g.stats.traded > 0) {

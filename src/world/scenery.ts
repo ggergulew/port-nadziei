@@ -9,7 +9,7 @@ import type { Game } from '../core/state';
 export const FORT_Y = 2.6, SEA_Y = -1.15;
 export const SPOT = {
   map: [-2, 0.15, 7.95, 0], colony: [2.15, 0.15, 7.75, 0], congress: [3.25, 0.15, 5.6, -Math.PI / 2], europe: [-3.2, 0.15, 5.6, Math.PI / 2],
-  pier: [-5.1, 0, -18.7, -0.45], store: [-13.2, 0, -1.3, Math.PI / 2], tent: [11, 0, -1.9, 0], fort: [24.55, FORT_Y, -11.9, 0.12], plaza: [0, 0, -4, 0],
+  pier: [-5.1, 0, -18.7, -0.45], store: [-13.2, 0, -1.3, Math.PI / 2], tent: [11, 0, -1.9, 0], fort: [24.55, FORT_Y, -11.9, 0], plaza: [0, 0, -4, 0],
 } as const;
 const STONE = '#8f8a80', STONE2 = '#a39d90', WOOD = '#7a5230', WOOD2 = '#946539', DARK = '#4a3220', PLASTER = '#e4d5b4', TILE = '#a4452b', THATCH = '#b08d4a';
 
@@ -42,7 +42,7 @@ export function town(b: B, g: Game, gun: number) {
   if (g.levels.docks > 1) { b.push(-26, 0, -13); for (let i = 0; i < 7; i++) { b.box(0.2, 2.2, 0.2, -2, 1.1, i * 1.3 - 4, WOOD, { rz: 0.35 }); b.box(0.2, 2.2, 0.2, 2, 1.1, i * 1.3 - 4, WOOD, { rz: -0.35 }); b.box(3.4, 0.2, 0.2, 0, 0.2, i * 1.3 - 4, WOOD2); } b.box(0.4, 0.4, 9.5, 0, 0.3, 0, DARK); b.cyl(0.12, 0.15, 7, 4, 3.5, 0, WOOD); b.box(5, 0.18, 0.18, 2.4, 6.6, 0, WOOD, { rz: 0.35 }); b.pop(); }
   // fort: parapet drewniany, potem kamienny
   const f = g.levels.fort, wood = f <= 1, col = f >= 3 ? '#b9b2a3' : STONE2;
-  for (let i = 0; i < 9; i++) { const x = 16.8 + i * 1.6, gap = [17.6, 20.8, 23.6 + 0.4, 27.2, 30].some((q) => Math.abs(q - x) < 0.75) || Math.abs(x - gun) < 0.8; if (gap) { b.box(1.6, 0.35, 0.7, x, FORT_Y + 0.17, -15.65, wood ? WOOD : col); continue; } if (wood && f) for (let k = 0; k < 4; k++) { b.cyl(0.19, 0.19, 1.5, x - 0.6 + k * 0.4, FORT_Y + 0.7, -15.65, k % 2 ? WOOD : WOOD2, { n: 6 }); b.cone(0.19, 0.3, x - 0.6 + k * 0.4, FORT_Y + 1.6, -15.65, WOOD2, { n: 6 }); } else if (wood) { b.ball(0.45, x - 0.4, FORT_Y + 0.25, -15.65, '#b79f70', { s: [1, 0.6, 0.8] }); b.ball(0.45, x + 0.4, FORT_Y + 0.25, -15.65, '#ad9565', { s: [1, 0.6, 0.8] }); b.ball(0.45, x, FORT_Y + 0.62, -15.65, '#b79f70', { s: [1, 0.6, 0.8] }); } else { b.box(1.6, 1.15, 0.7, x, FORT_Y + 0.57, -15.65, col); } }
+  for (let i = 0; i < 9; i++) { const x = 16.8 + i * 1.6, gap = [17.6, 20.8, 23.6 + 0.4, 27.2, 30].some((q) => Math.abs(q - x) < 0.75) || Math.abs(x - gun) < 0.8; if (gap) { b.box(1.6, 0.35, 0.7, x, FORT_Y + 0.17, -15.65, wood ? WOOD : col); continue; } if (wood && f) for (let k = 0; k < 4; k++) { b.cyl(0.19, 0.19, 1, x - 0.6 + k * 0.4, FORT_Y + 0.45, -15.65, k % 2 ? WOOD : WOOD2, { n: 6 }); b.cone(0.19, 0.3, x - 0.6 + k * 0.4, FORT_Y + 1.08, -15.65, WOOD2, { n: 6 }); } else if (wood) { b.ball(0.45, x - 0.4, FORT_Y + 0.25, -15.65, '#b79f70', { s: [1, 0.6, 0.8] }); b.ball(0.45, x + 0.4, FORT_Y + 0.25, -15.65, '#ad9565', { s: [1, 0.6, 0.8] }); b.ball(0.45, x, FORT_Y + 0.62, -15.65, '#b79f70', { s: [1, 0.6, 0.8] }); } else { b.box(1.6, 1.15, 0.7, x, FORT_Y + 0.57, -15.65, col); } }
   if (f >= 2) for (const x of [15.4, 31.6]) { b.cyl(1.7, 2.1, 6, x, 2.4, -15, col, { n: 9 }); b.cone(2.2, 2, x, 6.4, -15, f >= 3 ? '#4d6a78' : TILE, { n: 9 }); b.box(0.5, 0.8, 0.3, x, 3.9, -16.8, '#241a12'); }
   if (f >= 3) { b.box(5, 3.4, 3.2, 23.5, FORT_Y + 1.7, -7.4, col); for (let i = 0; i < 5; i++) b.box(0.6, 0.6, 0.5, 21.5 + i, FORT_Y + 3.7, -5.95, col); b.box(1, 1.9, 0.1, 23.5, FORT_Y + 0.95, -9.02, DARK); }
 }
