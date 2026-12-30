@@ -1,1 +1,0 @@
-import{d as i}from"./types-BstSlzYB.js";import{k as n}from"./index--lvFC8dX.js";function o(e,r){e.registerSystem(n,{priority:-3,configData:r?i({useHandPinchForGrab:r.useHandPinchForGrab}):void 0})}export{o as install};
