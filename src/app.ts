@@ -1,0 +1,38 @@
+/** Stan gry + powiadamianie widoków. Widoki czytają app.g i proszą o zmiany przez act(). */
+import { Vector3, type World } from '@iwsdk/core';
+import type { Nation } from './core/data';
+import * as R from './core/rules';
+import type { Ev, Game } from './core/state';
+import { play } from './audio';
+import { goTo, input } from './input';
+import { SPOT } from './world/scenery';
+
+export type SpotId = keyof typeof SPOT;
+const KEY = 'port-nadziei', BAK = KEY + '-kopia', OPT = KEY + '-opcje';
+const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* prywatne okno */ } } };
+export const opts: { music: number; smooth: boolean; lift: number; snap: number; arc: boolean } = Object.assign({ music: 0.5, smooth: false, lift: 0, snap: 30, arc: true }, (() => { try { return JSON.parse(store.get(OPT) ?? '{}'); } catch { return {}; } })());
+export const saveOpts = () => store.set(OPT, JSON.stringify(opts));
+export interface Note { text: string; kind: Ev['kind'] }
+export const app = {
+  world: null as unknown as World, g: null as unknown as Game, playing: false, battle: false, menu: true, spot: 'map' as SpotId, events: [] as Ev[], notes: [] as Note[],
+  views: [] as (() => void)[], onTurn: [] as ((ev: Ev[]) => void)[], onNew: [] as (() => void)[],
+  hasSave: () => !!(R.decode(store.get(KEY)) ?? R.decode(store.get(BAK))),
+  refresh() { for (const v of this.views) v(); },
+  save() { if (!this.playing) return; const old = store.get(KEY); if (old) store.set(BAK, old); store.set(KEY, R.encode(this.g)); },
+  start(nation: Nation | null) {
+    const saved = nation ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(1 + Math.floor(Math.random() * 1e6), nation ?? 'england');
+    this.playing = true; this.menu = false; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.refresh(); play('fanfare', 0.7); this.go('map');
+  },
+  /** Wykonuje rozkaz: błąd = komunikat i dźwięk odmowy, sukces = odświeżenie i zapis. */
+  act(err: string | null, ok = 'place', ev: Ev[] = []): boolean { for (const e of ev) this.note(e.text, e.kind); if (err) { play('error'); this.note(err, 'bad'); this.refresh(); return false; } play(ok); this.save(); this.refresh(); return true; },
+  note(text: string, kind: Ev['kind'] = 'info') { if (this.notes.some((n) => n.text === text)) return; this.notes.push({ text, kind }); if (this.notes.length > 5) this.notes.shift(); },
+  endTurn() {
+    if (!this.playing || this.battle || this.g.over) return; const ev = R.endTurn(this.g); play('bell'); this.events = ev;
+    const rank: Record<string, number> = { over: 0, raid: 1, tax: 2, father: 3, envoy: 4, ship: 5, battle: 6, built: 7, bad: 8, good: 9, info: 10 }; [...ev].sort((a, b) => rank[a.kind] - rank[b.kind]).slice(0, 4).forEach((e) => this.note(e.text, e.kind));
+    if (ev.some((e) => e.kind === 'raid')) play('alarm'); for (const f of this.onTurn) f(ev); this.save(); this.refresh();
+  },
+  go(s: SpotId) { const [x, y, z, yaw] = SPOT[s]; this.spot = s; goTo(x, y, z, yaw); play('whoosh', 0.35); },
+};
+const v = new Vector3();
+/** Najbliższe miejsce, w którym stoi gracz. */
+export function nearestSpot(): SpotId { input.world.camera.getWorldPosition(v); let best: SpotId = 'map', d = 1e9; for (const k of Object.keys(SPOT) as SpotId[]) { const s = SPOT[k], q = Math.hypot(v.x - s[0], v.z - s[2]) + Math.abs(v.y - 1.6 - s[1]) * 2; if (q < d) { d = q; best = k; } } return best; }

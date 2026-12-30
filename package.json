@@ -10,9 +10,10 @@
     "dev:status": "iwsdk dev status",
     "reference:status": "iwsdk reference status",
     "typecheck": "tsc --noEmit",
-    "build": "iwsdk-blocks check && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "esbuild tests/core.test.ts --bundle --platform=node --format=esm --outfile=.test/core.mjs --log-level=warning && node --test .test/core.mjs"
+    "test": "esbuild tests/core.test.ts --bundle --platform=node --format=esm --outfile=.test/core.mjs --log-level=warning && node --test .test/core.mjs",
+    "bake": "esbuild tools/bake.ts --bundle --platform=node --format=esm --alias:@iwsdk/core=./tools/stub.ts --outfile=.test/bake.mjs --log-level=error && node .test/bake.mjs"
   },
   "dependencies": {
     "@iwsdk/core": "1.3.0",
@@ -23,8 +24,8 @@
   },
   "devDependencies": {
     "@iwsdk/blocks": "1.3.0",
-    "@iwsdk/reference": "1.3.0",
     "@iwsdk/cli": "1.3.0",
+    "@iwsdk/reference": "1.3.0",
     "@iwsdk/vite-plugin-dev": "1.3.0",
     "@meta-quest/metavr": "^1.8.1",
     "@types/three": "^0.185.0",

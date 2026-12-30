@@ -17,12 +17,12 @@
       }
     },
     "input": {
-      "canvasPointerEvents": true
+      "canvasPointerEvents": false
     },
     "render": {
-      "fov": 70,
-      "near": 0.001,
-      "far": 200,
+      "fov": 68,
+      "near": 0.05,
+      "far": 420,
       "camera": {
         "position": [
           0,
@@ -37,17 +37,12 @@
       }
     },
     "features": {
-      "locomotion": {
-        "useWorker": true
-      },
-      "grabbing": true,
-      "physics": true,
+      "locomotion": false,
+      "grabbing": false,
+      "physics": false,
       "sceneUnderstanding": false,
       "environmentRaycast": false,
-      "spatialUI": {
-        "kit": "horizon",
-        "preferredColorScheme": "dark"
-      }
+      "spatialUI": false
     }
   },
   "dev": {

@@ -1,0 +1,16 @@
+export * from 'three';
+export const AudioSource: any = new Proxy(function(){}, { get: () => 0 });
+export const DomeGradient: any = new Proxy(function(){}, { get: () => 0 });
+export const IBLGradient: any = new Proxy(function(){}, { get: () => 0 });
+export const LocomotionEnvironment: any = new Proxy(function(){}, { get: () => 0 });
+export const LocomotionSystem: any = new Proxy(function(){}, { get: () => 0 });
+export const PhysicsBody: any = new Proxy(function(){}, { get: () => 0 });
+export const PhysicsShape: any = new Proxy(function(){}, { get: () => 0 });
+export const PhysicsShapeType: any = new Proxy(function(){}, { get: () => 0 });
+export const PhysicsState: any = new Proxy(function(){}, { get: () => 0 });
+export const RayInteractable: any = new Proxy(function(){}, { get: () => 0 });
+export const Transform: any = new Proxy(function(){}, { get: () => 0 });
+export const Types: any = new Proxy(function(){}, { get: () => 0 });
+export const World: any = new Proxy(function(){}, { get: () => 0 });
+export const createComponent: any = new Proxy(function(){}, { get: () => 0 });
+export const createSystem: any = () => class {};
