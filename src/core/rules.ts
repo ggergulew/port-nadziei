@@ -267,7 +267,7 @@ export function haggle(g: Game): 'raised' | 'refused' | 'left' {
   return ok ? 'raised' : 'refused';
 }
 export function gift(g: Game): string | null {
-  const d = g.deal; if (!d) return 'Namiot jest pusty'; const k = g.goods.trade >= 10 ? 'trade' : g.goods.food >= 20 ? 'food' : null; if (!k) return 'Nie masz nic na podarunek';
+  const d = g.deal; if (!d) return 'Namiot jest pusty'; const keep = (q: Good) => (d.kind === 'buy' && d.good === q ? d.qty : 0), k = g.goods.trade - keep('trade') >= 10 ? 'trade' : g.goods.food - keep('food') >= 20 ? 'food' : null; if (!k) return 'Nie masz nic na podarunek';
   g.goods[k] -= k === 'trade' ? 10 : 20; mood(g, d.village, 5); d.patience = Math.min(4, d.patience + 1); d.limit = Math.round(d.limit * (d.kind === 'buy' ? 1.08 : 0.92)); d.last = 'Dziękujemy. Masz otwarte serce.'; return null;
 }
 export function acceptDeal(g: Game): string | null {

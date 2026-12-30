@@ -16,5 +16,5 @@ for (const [out, id, opt] of list) {
   const I2: number[] = []; for (let i = 0; i < I.length; i += 3) if (I[i] !== I[i + 1] && I[i + 1] !== I[i + 2] && I[i] !== I[i + 2]) I2.push(I[i], I[i + 1], I[i + 2]);
   const nv = P.length / 3, pad = (4 - ((nv * 9) % 4)) % 4, buf = new ArrayBuffer(12 + nv * 6 + nv * 3 + pad + I2.length * 4); const d = new DataView(buf); d.setUint32(0, nv, true); d.setUint32(4, I2.length, true); d.setFloat32(8, s, true);
   new Int16Array(buf, 12, nv * 3).set(P); new Uint8Array(buf, 12 + nv * 6, nv * 3).set(C); new Uint32Array(buf, 12 + nv * 9 + pad, I2.length).set(I2);
-  writeFileSync(`public/models/${out}.bin`, Buffer.from(buf)); console.log(out, 'tri', I2.length / 3, 'v', nv, (buf.byteLength / 1024) | 0, 'KB', box.min.toArray().map((x) => +x.toFixed(2)), box.max.toArray().map((x) => +x.toFixed(2)), [...kinds].join());
+  writeFileSync(`src/gfx/models/${out}.bin`, Buffer.from(buf)); console.log(out, 'tri', I2.length / 3, 'v', nv, (buf.byteLength / 1024) | 0, 'KB', box.min.toArray().map((x) => +x.toFixed(2)), box.max.toArray().map((x) => +x.toFixed(2)), [...kinds].join());
 }

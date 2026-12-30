@@ -8,14 +8,16 @@
 import { iwsdkDev } from '@iwsdk/vite-plugin-dev';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+// `--mode single` pakuje całą grę do jednego pliku HTML (podgląd bez serwera)
+export default defineConfig(({ mode }) => ({
   plugins: [iwsdkDev({ bundle: { fonts: ['inter'] } })],
   server: { host: '0.0.0.0', port: 8081, open: false },
   build: {
-    outDir: 'dist',
+    outDir: mode === 'single' ? 'dist-single' : 'dist',
+    assetsInlineLimit: mode === 'single' ? 1e8 : 4096,
     sourcemap: process.env.NODE_ENV !== 'production',
     target: 'esnext',
-    rollupOptions: { input: './index.html' },
+    rollupOptions: { input: './index.html', output: mode === 'single' ? { inlineDynamicImports: true } : {} },
   },
   esbuild: { target: 'esnext' },
   // @drawcall/uikitml otherwise pulls a second three/@pmndrs/uikit graph
@@ -42,4 +44,4 @@ export default defineConfig({
   },
   publicDir: 'public',
   base: './',
-});
+}));

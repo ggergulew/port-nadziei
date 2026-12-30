@@ -1,4 +1,8 @@
 /** Budowniczy siatek: dokładasz bryły z kolorem, dostajesz jedną siatkę i jedno wywołanie rysowania. */
+import shipUrl from './models/ship.bin?url';
+import enemyUrl from './models/enemy.bin?url';
+import palmUrl from './models/palm.bin?url';
+import pineUrl from './models/pine.bin?url';
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide } from '@iwsdk/core';
 import { atlasTex, iconUV } from './icons';
 
@@ -49,9 +53,12 @@ export class B {
 /** Podmienia geometrię istniejącej siatki i zwalnia starą. */
 export function swap(o: Mesh, b: B) { o.geometry.dispose(); o.geometry = b.build(); }
 
+const MODELS: Record<string, string> = { ship: shipUrl, enemy: enemyUrl, palm: palmUrl, pine: pineUrl };
+/** W wersji jednoplikowej adres jest od razu treścią (data:), a tam fetch bywa zablokowany. */
+async function bytes(url: string): Promise<ArrayBuffer> { if (!url.startsWith('data:')) return (await fetch(url)).arrayBuffer(); const t = atob(url.slice(url.indexOf(',') + 1)), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; }
 /** Wczytuje siatkę z tools/bake.ts. */
 export async function loadBin(name: string): Promise<BufferGeometry> {
-  const buf = await (await fetch(`${import.meta.env.BASE_URL}models/${name}.bin`)).arrayBuffer(), d = new DataView(buf), nv = d.getUint32(0, true), ni = d.getUint32(4, true), s = d.getFloat32(8, true);
+  const buf = await bytes(MODELS[name]), d = new DataView(buf), nv = d.getUint32(0, true), ni = d.getUint32(4, true), s = d.getFloat32(8, true);
   const P = new Int16Array(buf, 12, nv * 3), C = new Uint8Array(buf, 12 + nv * 6, nv * 3), I = new Uint32Array(buf, 12 + nv * 9 + ((4 - ((nv * 9) % 4)) % 4), ni);
   const pos = new Float32Array(nv * 3), co = new Float32Array(nv * 3), uv = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { pos[i * 3] = P[i * 3] * s; pos[i * 3 + 1] = P[i * 3 + 1] * s; pos[i * 3 + 2] = P[i * 3 + 2] * s; col.setRGB(C[i * 3] / 255, C[i * 3 + 1] / 255, C[i * 3 + 2] / 255, 'srgb'); co[i * 3] = col.r; co[i * 3 + 1] = col.g; co[i * 3 + 2] = col.b; uv[i * 2] = WU; uv[i * 2 + 1] = WV; }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(co, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setIndex(new BufferAttribute(I, 1)); g.computeVertexNormals(); return g;
