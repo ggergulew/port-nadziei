@@ -20,7 +20,7 @@ export class ColonyTable {
   constructor() {
     this.root.position.set(2.15, 1.0, 6.45); this.root.rotation.x = 0.34; app.world.scene.add(this.root); this.board.mesh.rotation.x = -Math.PI / 2; this.board.mesh.position.y = 0.002; this.root.add(this.board.mesh);
     const b = new B(); b.box(W + 0.12, 0.06, H + 0.12, 0, -0.032, 0, '#5b3a1e'); for (const s of [-1, 1]) { b.box(W + 0.14, 0.05, 0.05, 0, 0.0, s * (H / 2 + 0.045), '#8a5a30'); b.box(0.05, 0.05, H + 0.1, s * (W / 2 + 0.045), 0, 0, '#8a5a30'); } this.root.add(b.mesh());
-    const l = new B(); for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) l.box(0.1, z < 0 ? 1.1 : 0.8, 0.1, 2.15 + x, 0.15 + (z < 0 ? 0.52 : 0.36), 6.45 + z, '#4a3220'); app.world.scene.add(l.mesh()); const bl = new Mesh(b.build()); bl.visible = false; this.root.add(bl); this.root.updateMatrixWorld(true); addBlocker(bl);
+    const l = new B(); for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) l.box(0.1, z < 0 ? 0.92 : 0.66, 0.1, 2.15 + x, 0.15 + (z < 0 ? 0.46 : 0.33), 6.45 + z, '#4a3220'); app.world.scene.add(l.mesh()); const bl = new Mesh(b.build()); bl.visible = false; this.root.add(bl); this.root.updateMatrixWorld(true); addBlocker(bl);
     add(this.board);
     // siatka stanowisk
     for (let i = 0; i < 9; i++) { const k = i > 4 ? i - 1 : i; this.cells.push({ id: i === 4 ? 'port' : 'f' + k, x: FX + (i % 3) * F, y: FY + Math.floor(i / 3) * F, w: F - 6, h: F - 6, cap: i === 4 ? 0 : 2, oy: 0.52 }); }

@@ -2,6 +2,8 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Intersection } from '@iwsdk/core';
 import pirata from '../fonts/pirata-one-latin-400-normal.woff2?url';
 import pirataX from '../fonts/pirata-one-latin-ext-400-normal.woff2?url';
+import bt4 from '../fonts/bitter-latin-400-normal.woff2?url';
+import bt7 from '../fonts/bitter-latin-700-normal.woff2?url';
 import vk4 from '../fonts/vollkorn-latin-400-normal.woff2?url';
 import vk4x from '../fonts/vollkorn-latin-ext-400-normal.woff2?url';
 import vk7 from '../fonts/vollkorn-latin-700-normal.woff2?url';
@@ -77,6 +79,6 @@ function background(W: number, H: number, style: Style): HTMLCanvasElement {
   cache.set(key, cv); return cv;
 }
 export async function loadFonts() {
-  const F: [string, string, string, string][] = [['PirataPN', pirata, '400', 'U+0000-00FF,U+2000-206F'], ['PirataPN', pirataX, '400', 'U+0100-02AF'], ['VollkornPN', vk4, '400', 'U+0000-00FF,U+2000-206F'], ['VollkornPN', vk4x, '400', 'U+0100-02AF'], ['VollkornPN', vk7, '700', 'U+0000-00FF,U+2000-206F'], ['VollkornPN', vk7x, '700', 'U+0100-02AF']];
+  const F: [string, string, string, string][] = [['PirataPN', pirata, '400', 'U+0000-00FF,U+2000-206F'], ['PirataPN', pirataX, '400', 'U+0100-02AF'], ['VollkornPN', vk4, '400', 'U+0000-002F,U+003A-00FF,U+2000-206F'], ['VollkornPN', bt4, '400', 'U+0030-0039'], ['VollkornPN', bt7, '700', 'U+0030-0039'], ['VollkornPN', vk4x, '400', 'U+0100-02AF'], ['VollkornPN', vk7, '700', 'U+0000-002F,U+003A-00FF,U+2000-206F'], ['VollkornPN', vk7x, '700', 'U+0100-02AF']];
   await Promise.all(F.map(async ([n, src, weight, unicodeRange]) => { try { document.fonts.add(await new FontFace(n, `url(${src})`, { weight, unicodeRange }).load()); } catch (e) { console.warn('font', n, e); } }));
 }

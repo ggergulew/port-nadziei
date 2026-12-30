@@ -23,13 +23,13 @@ export const addFloor = (o: Object3D) => { floors.push(o); dirty = true; };
 
 export const input = { pointers: [] as Pointer[], world: null as unknown as World, smooth: false, snap: 30, lift: 0, onTip: (_: string | null, __: Vector3 | null) => {}, onTeleport: () => {}, look: { yaw: 0, pitch: 0 }, fade: 0, keys: new Set<string>(), first: false };
 const UP = new Vector3(0, 1, 0), t1 = new Vector3(), t2 = new Vector3(), t3 = new Vector3(), Z = new Vector3(0, 0, -1), q1 = new Quaternion();
-let ring: Mesh, veil: Mesh, vign: Mesh, pending: Vector3 | null = null, pendingYaw: number | null = null, fadeT = 0, snapArmed = true;
+let ring: Mesh, veil: Mesh, vign: Mesh, pending: Vector3 | null = null, pendingYaw: number | null = null, fadeT = 0, snapArmed = true, pitch0 = -0.12;
 
 /** Teleport z krótkim zaciemnieniem. yaw podany = gracz ma patrzeć w tę stronę. */
-export function goTo(x: number, y: number, z: number, yaw?: number) { pending = new Vector3(x, y, z); pendingYaw = yaw ?? null; fadeT = 0.0001; }
+export function goTo(x: number, y: number, z: number, yaw?: number, pitch = -0.12) { pitch0 = pitch; pending = new Vector3(x, y, z); pendingYaw = yaw ?? null; fadeT = 0.0001; }
 function place(p: Vector3, yaw: number | null) {
   const w = input.world, pl = w.player, xr = w.renderer.xr.isPresenting;
-  if (yaw !== null) { if (xr) { const f = t1.set(0, 0, -1).applyQuaternion(w.camera.getWorldQuaternion(q1)); const cur = Math.atan2(-f.x, -f.z); turn(yaw - cur); } else { input.look.yaw = yaw; input.look.pitch = -0.12; } }
+  if (yaw !== null) { if (xr) { const f = t1.set(0, 0, -1).applyQuaternion(w.camera.getWorldQuaternion(q1)); const cur = Math.atan2(-f.x, -f.z); turn(yaw - cur); } else { input.look.yaw = yaw; input.look.pitch = pitch0; } }
   pl.updateMatrixWorld(true); w.camera.getWorldPosition(t2); pl.position.x += p.x - t2.x; pl.position.z += p.z - t2.z; pl.position.y = p.y + input.lift; input.onTeleport();
 }
 function turn(a: number) { const w = input.world, pl = w.player; pl.updateMatrixWorld(true); w.camera.getWorldPosition(t2); pl.rotateY(a); pl.updateMatrixWorld(true); w.camera.getWorldPosition(t3); pl.position.x += t2.x - t3.x; pl.position.z += t2.z - t3.z; }

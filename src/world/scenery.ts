@@ -1,17 +1,19 @@
 /** Stała sceneria: ziemia, morze, niebo, dom gubernatora, port, magazyn, namiot, fort. Oś -z to morze. */
-import { BackSide, BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PlaneGeometry, ShaderMaterial, SphereGeometry, type World } from '@iwsdk/core';
+import { BackSide, BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PlaneGeometry, PointLight, ShaderMaterial, SphereGeometry, type World } from '@iwsdk/core';
 import { B, figure, GLOW, loadBin, MAT, swap } from '../gfx/build';
 import { addBlocker, addFloor } from '../input';
 import { BUILDING, type BuildingId } from '../core/data';
+import { app } from '../app';
 import type { Game } from '../core/state';
 
 export const FORT_Y = 2.6, SEA_Y = -1.15;
 export const SPOT = {
-  map: [-2, 0.15, 7.95, 0], colony: [2.15, 0.15, 7.75, 0], congress: [2.6, 0.15, 5.6, -Math.PI / 2], europe: [-2.6, 0.15, 5.6, Math.PI / 2],
+  map: [-2, 0.15, 7.95, 0], colony: [2.15, 0.15, 7.75, 0], congress: [3.25, 0.15, 5.6, -Math.PI / 2], europe: [-3.2, 0.15, 5.6, Math.PI / 2],
   pier: [-5.1, 0, -18.7, -0.45], store: [-13.2, 0, -1.3, Math.PI / 2], tent: [11, 0, -1.9, 0], fort: [24.55, FORT_Y, -11.9, 0.12], plaza: [0, 0, -4, 0],
 } as const;
 const STONE = '#8f8a80', STONE2 = '#a39d90', WOOD = '#7a5230', WOOD2 = '#946539', DARK = '#4a3220', PLASTER = '#e4d5b4', TILE = '#a4452b', THATCH = '#b08d4a';
 
+const LAMP: Record<string, [number, number, number]> = { map: [0, 2.7, 6.9], store: [-14.8, 3.1, -1.3], tent: [11.3, 2.2, -2.9] };
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, ry = 0) => { const o = new Mesh(new BoxGeometry(w, h, d)); o.position.set(x, y, z); o.rotation.y = ry; o.visible = false; o.updateMatrixWorld(true); addBlocker(o); return o; };
 const floor = (w: number, d: number, x: number, y: number, z: number, rz = 0) => { const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.rotateZ(rz); const o = new Mesh(g); o.position.set(x, y, z); o.visible = false; o.updateMatrixWorld(true); addFloor(o); };
 
@@ -52,8 +54,9 @@ function hills(x: number, z: number): number {
 export interface Scenery { update(dt: number, t: number): void; refresh(g: Game): void; shadows(): void; town: Mesh; flag: Mesh }
 export async function buildScenery(world: World, g: Game): Promise<Scenery> {
   const S = world.scene, R = world.renderer; S.background = new Color('#bfe0ea'); S.fog = new Fog('#c4dfe2', 70, 230); S.environment = null;
-  const hemi = new HemisphereLight('#dfeeff', '#a98a62', 1.75), sun = new DirectionalLight('#ffe2b0', 2.5); sun.position.set(-26, 46, 30); sun.target.position.set(2, 0, -4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 32; sc.bottom = -30; sc.near = 5; sc.far = 120; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; S.add(hemi, sun, sun.target);
-  R.shadowMap.enabled = true; R.shadowMap.type = PCFShadowMap; R.shadowMap.autoUpdate = false;
+  const hemi = new HemisphereLight('#dfeeff', '#a98a62', 1.75), sun = new DirectionalLight('#ffe2b0', 2.5); sun.position.set(-26, 46, 30); sun.target.position.set(2, 0, -4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 32; sc.bottom = -30; sc.near = 5; sc.far = 120; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.09; S.add(hemi, sun, sun.target);
+  R.shadowMap.enabled = true; R.shadowMap.type = PCFShadowMap; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
+  const lamp = new PointLight('#ffe6c2', 10, 13, 1.3); lamp.position.set(0, 2.7, 6.9); S.add(lamp);
   // niebo
   const sky = new Mesh(new SphereGeometry(210, 24, 12), new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 p; void main(){ float h=max(p.y,0.); vec3 c=mix(vec3(.80,.90,.90),vec3(.25,.55,.80),pow(h,.55)); vec3 s=normalize(vec3(-.42,.62,.5)); float d=max(dot(normalize(p),s),0.); c+=vec3(1.,.85,.5)*(pow(d,220.)*.9+pow(d,12.)*.14); gl_FragColor=vec4(c,1.); }' })); sky.renderOrder = -10; sky.frustumCulled = false; S.add(sky);
   const cb = new B(); const cl = (x: number, y: number, z: number, s: number) => { for (let i = 0; i < 5; i++) cb.ball(5 * s * (1 - Math.abs(i - 2) * 0.22), x + (i - 2) * 5.2 * s, y + (i % 2) * s, z, '#f7f5ec', { s: [1.2, 0.55, 0.8], jit: 0.03 }); }; cl(-70, 48, -140, 1.3); cl(40, 58, -150, 1.6); cl(110, 42, -90, 1.1); cl(-120, 40, 10, 1.2); cl(20, 62, 130, 1.5); const clouds = cb.mesh(false, GLOW as any); S.add(clouds);
@@ -75,13 +78,13 @@ export async function buildScenery(world: World, g: Game): Promise<Scenery> {
   await Promise.all([plant('pine', pines, false), plant('palm', [[-9.3, -9.5, 0.9], [-23, -9, 1], [13.6, -11.3, 0.95], [7.2, 1.2, 0.85], [-7.6, 1.5, 0.9], [35, -9, 1.1], [-34, -10, 1.15]], true)]);
   const mesh = new Mesh(new B().build(), MAT); mesh.castShadow = mesh.receiveShadow = true; S.add(mesh);
   const flag = new Mesh(new PlaneGeometry(2.4, 1.5, 8, 1), new MeshBasicMaterial({ side: 2, vertexColors: false })); flag.position.set(16.9, 10.3, -9); S.add(flag);
-  const lamps = new B(); for (const [x, y, z] of [[-4.6, 2.3, 9.9], [4.6, 2.3, 9.9], [-3.3, 1.72, -23.5], [-19.1, 2.9, -1.3], [12.7, 2.0, -6.2]] as const) lamps.ball(0.09, x, y, z, '#ffd76a', { d: 0 }); lamps.box(0.7, 0.25, 0.1, 0, 0.42, 10.08, '#ff8a2a'); S.add(lamps.mesh(false, GLOW as any));
+  const lamps = new B(); for (const [x, y, z] of [[-4.6, 2.3, 9.9], [4.6, 2.3, 9.9], [-3.3, 1.72, -23.5], [-13.2, 3.5, -1.3], [12.7, 2.0, -6.2]] as const) lamps.ball(0.09, x, y, z, '#ffd76a', { d: 0 }); lamps.box(0.7, 0.25, 0.1, 0, 0.42, 10.08, '#ff8a2a'); S.add(lamps.mesh(false, GLOW as any));
   collide();
   const fp = flag.geometry.attributes.position;
   return {
     town: mesh, flag, shadows: () => { R.shadowMap.needsUpdate = true; },
     refresh(game) { const tb = new B(); town(tb, game, 24); swap(mesh, tb); R.shadowMap.needsUpdate = true; },
-    update(_dt, t) { water.uniforms.t.value = t; clouds.position.x = Math.sin(t * 0.004) * 30; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 4 - x * 2.4) * 0.16 * (x + 1.2)); } fp.needsUpdate = true; },
+    update(_dt, t) { water.uniforms.t.value = t; const L = LAMP[app.spot] ?? LAMP.map; if (lamp.position.x !== L[0]) lamp.position.set(L[0], L[1], L[2]); clouds.position.x = Math.sin(t * 0.004) * 30; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 4 - x * 2.4) * 0.16 * (x + 1.2)); } fp.needsUpdate = true; },
   };
 }
 const _u = new B().box(1, 1, 1, 0, 0, 0, '#fff').uv, gbU = _u[0], gbV = _u[1];
@@ -92,7 +95,7 @@ function quay(b: B) {
   crate(b, -6.2, 0, -21.5, 0.8, 'food'); crate(b, -6.25, 0.8, -21.45, 0.6, 'cloth'); barrel(b, -6.3, 0, -23, 1); barrel(b, -5.7, 0, -23.4, 1); crate(b, 3.4, 0, -11.8, 0.9, 'tobacco'); barrel(b, 4.5, 0, -12.1, 1); barrel(b, 5.1, 0, -11.6, 1);
   b.cyl(0.05, 0.06, 1.8, -3.3, 0.9, -23.5, DARK); b.box(0.24, 0.3, 0.24, -3.3, 1.72, -23.5, '#3a2c20', { jit: 0 });
   // żuraw portowy
-  b.box(0.35, 5, 0.35, 7.5, 2.5, -12.6, WOOD); b.box(5.4, 0.28, 0.28, 6, 5, -13.6, WOOD2, { ry: 0.55 }); b.box(0.2, 2.6, 0.2, 6.9, 3.9, -12.95, WOOD, { rx: 0.4, rz: 0.5 }); b.box(0.04, 2.6, 0.04, 3.9, 3.7, -14.9, '#d9c9a0'); crate(b, 3.9, 1.7, -14.9, 0.7, 'muskets');
+  b.box(0.35, 5, 0.35, 7.5, 2.5, -12.6, WOOD); b.box(5.4, 0.28, 0.28, 6, 5, -13.6, WOOD2, { ry: -0.55 }); b.box(0.2, 2.6, 0.2, 6.9, 3.9, -12.95, WOOD, { rx: 0.4, rz: 0.5 }); b.box(0.04, 2.6, 0.04, 3.9, 3.7, -14.9, '#d9c9a0'); crate(b, 3.9, 1.7, -14.9, 0.7, 'muskets');
   // studnia i drogowskaz na placu
   b.cyl(0.9, 1, 0.9, 7.2, 0.45, -3.8, STONE2, { n: 10 }); for (const x of [6.4, 8]) b.box(0.14, 2.3, 0.14, x, 1.15, -3.8, WOOD); b.roof(2.2, 0.7, 1.7, 7.2, 2.2, -3.8, THATCH); b.box(0.16, 2.6, 0.16, 2.6, 1.3, -5.5, WOOD);
 }
@@ -115,7 +118,7 @@ function governor(b: B) {
 function storehouse(b: B) { // magazyn otwarty na plac (+x)
   const y = 0.02; b.box(9, 0.12, 10.4, -16.2, 0, -1.3, '#8a6a44'); b.box(0.25, 4, 10.4, -20.6, 2, -1.3, WOOD2); for (const z of [-6.4, 3.8]) b.box(8.8, 4, 0.25, -16.3, 2, z, WOOD2); for (let i = 0; i < 9; i++) b.box(0.08, 4, 0.2, -20.44, 2, -6 + i * 1.17, DARK); for (const z of [-6.4, -3, 0.4, 3.8]) b.box(0.3, 4, 0.3, -11.9, 2, z, DARK); b.box(0.35, 0.35, 10.6, -11.9, 4, -1.3, DARK);
   b.push(-16.2, 4.1, -1.3, Math.PI / 2); b.roof(11.4, 2.2, 10.2, 0, 0, 0, THATCH, WOOD2); b.pop(); b.box(1.5, 0.12, 9.6, -19.7, y + 1.55, -1.3, WOOD); for (let i = 0; i < 9; i++) b.box(0.1, 1.6, 0.1, -19, 0.8, -6.1 + i * 1.2, WOOD); b.box(1.5, 0.12, 9.6, -19.7, 0.12, -1.3, WOOD);
-  b.icon('lumber', 1.2, -11.7, 5.0, -1.3, { ry: Math.PI / 2 }); b.box(0.24, 0.3, 0.24, -19.1, 2.9, -1.3, '#3a2c20'); crate(b, -13, 0.05, 2.8, 0.8, 'trade', 0.3); barrel(b, -13.2, 0.05, -5.5, 1); barrel(b, -13.9, 0.05, -5.6, 1);
+  b.icon('lumber', 1.2, -11.7, 5.0, -1.3, { ry: Math.PI / 2 }); b.box(0.24, 0.3, 0.24, -13.2, 3.5, -1.3, '#3a2c20'); crate(b, -13, 0.05, 2.8, 0.8, 'trade', 0.3); barrel(b, -13.2, 0.05, -5.5, 1); barrel(b, -13.9, 0.05, -5.6, 1);
 }
 function tentHouse(b: B) { // namiot rokowań, otwarty na plac (+z)
   const c = ['#e9dcb8', '#b8503a'], x0 = 11, z0 = -5; for (let i = 0; i < 8; i++) { const w = 0.62; b.box(w, 0.05, 4.4, x0 - 2.17 + i * w, 2.62 + 0, z0, c[i % 2], { rx: 0 }); }

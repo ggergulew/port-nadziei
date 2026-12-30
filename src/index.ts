@@ -22,6 +22,7 @@ async function main() {
   class GameSystem extends createSystem({}) { private n = 0; private gull = 6;
     update(dt: number, t: number) { dt = Math.min(dt, 0.05); if (this.world.visibilityState.peek() === VisibilityState.VisibleBlurred || this.world.visibilityState.peek() === VisibilityState.Hidden) return; scenery.update(dt, t); map.update(dt, t); port.update(dt, t); fort.update(dt, t); boards.update(dt); if (this.n++ === 2) scenery.shadows(); this.gull -= dt; if (this.gull < 0) { this.gull = 9 + Math.random() * 14; play('gull', 0.5, 0.9 + Math.random() * 0.3); } } }
   world.registerSystem(GameSystem); world.visibilityState.subscribe((s) => pauseAudio(s === VisibilityState.Hidden || s === VisibilityState.VisibleBlurred));
+  addEventListener('keydown', (e) => { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code); if (i >= 0 && app.playing && !app.menu) app.go((['map', 'colony', 'pier', 'store', 'tent', 'fort'] as const)[i]); });
   app.refresh(); const [x, y, z, yaw] = SPOT.map; goTo(x, y, z, yaw); input.look.pitch = 0;
   (window as any).__port = { app, input, world, fort, port, goTo };
   boot.classList.add('gone'); const vr = document.getElementById('vr') as HTMLButtonElement; const ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false); if (ok) { vr.hidden = false; vr.onclick = () => world.launchXR(); }

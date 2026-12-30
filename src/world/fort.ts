@@ -3,7 +3,7 @@ import { BoxGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Obje
 import { app, opts } from '../app';
 import * as R from '../core/rules';
 import type { Ev } from '../core/state';
-import { B, figure, loadBin, MAT, swap } from '../gfx/build';
+import { B, figure, loadBin, MAT, MAT2, swap } from '../gfx/build';
 import { add, type Drag, type Pointer } from '../input';
 import { play } from '../audio';
 import { FADE, GREEN, INK, Paper, RED } from '../ui/paper';
@@ -45,7 +45,7 @@ export async function buildFort() {
   const fireVolley = () => { if (!nGuns()) { play('error'); app.note('Nie masz jeszcze innych dział. Kup je na giełdzie w gabinecie.', 'bad'); return; } if (volley > 0) { play('error', 0.5); return; } volley = 13; bigT = 0; play('alarm', 0.5); const n = nGuns(); for (let i = 0; i < n; i++) setTimeout(() => crewShot(i), 350 + i * 420); dirty = true; };
   add({ obj: big, near: 0.24, enabled: on, tip: () => (volley > 0 ? `Garnizon ładuje: ${Math.ceil(volley)} s` : 'Uderz: salwa garnizonu'), onDown: () => fireVolley() });
   // ---- tablica bitwy
-  const pa = new Paper(0.86, 0.94, 900), pr = new Group(); pr.position.set(22.95, FORT_Y + 1.42, -14.55); pr.rotation.set(-0.12, 0.42, 0, 'YXZ'); pr.add(new B().box(0.92, 1.0, 0.03, 0, 0, -0.022, '#6b4024').box(0.06, 1.5, 0.06, 0, -0.9, -0.05, '#4a3220').mesh(), pa.mesh); S.add(pr); add(pa);
+  const pa = new Paper(0.86, 0.94, 900), pr = new Group(); pr.position.set(22.95, FORT_Y + 1.42, -14.55); pr.rotation.set(-0.12, 0.42, 0, 'YXZ'); pr.scale.setScalar(1.2); pr.add(new B().box(0.92, 1.0, 0.03, 0, 0, -0.022, '#6b4024').box(0.06, 1.5, 0.06, 0, -0.9, -0.05, '#4a3220').mesh(), pa.mesh); S.add(pr); add(pa);
   const drawPa = () => pa.draw(() => {
     const g = app.g, W = pa.W; if (!g) return; pa.title(app.battle ? 'Bitwa!' : 'Bateria portu'); let y = 150;
     if (app.battle) { pa.text('Mury', 60, y); pa.bar(170, y - 32, W - 230, 40, hp / hpMax, hp / hpMax > 0.4 ? '#5c8a2c' : '#b8322a'); y += 58; for (let i = 0; i < total; i++) { pa.icon(i < sunk ? 'fish' : 'skull', 60 + i * 74, y - 34, 62); } pa.text(`do desantu ${Math.max(0, Math.ceil(170 - time))} s`, W - 60, y + 6, { align: 'right', size: 32, color: RED }); y += 62; }
@@ -60,7 +60,7 @@ export async function buildFort() {
   const puffs = Array.from({ length: 90 }, () => ({ p: new Vector3(), v: new Vector3(), life: 0, max: 1, s: 1 })), pm = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshBasicMaterial(), 90); pm.frustumCulled = false; for (let i = 0; i < 90; i++) pm.setColorAt(i, col.set('#fff')); S.add(pm); let pi = 0;
   const puff = (p: Vector3, n: number, c: string, s: number, spread: number, up: number, dir?: Vector3) => { for (let i = 0; i < n; i++) { const q = puffs[pi]; q.p.copy(p); q.v.set((Math.random() - 0.5) * spread, Math.random() * up, (Math.random() - 0.5) * spread); if (dir) q.v.addScaledVector(dir, 2 + Math.random() * 7); q.max = q.life = 0.8 + Math.random() * 1.1; q.s = s * (0.6 + Math.random() * 0.8); pm.setColorAt(pi, col.set(c).multiplyScalar(0.88 + Math.random() * 0.12)); pi = (pi + 1) % 90; } pm.instanceColor!.needsUpdate = true; };
   const shoot = (p: Vector3, d: Vector3, foe: boolean, hit = false, v0 = V0) => { const s = shotsP.find((q) => !q.on); if (!s) return; s.on = true; s.foe = foe; s.hit = hit; s.p.copy(p); s.v.copy(d).multiplyScalar(v0); };
-  const foes: Foe[] = Array.from({ length: 6 }, () => { const mesh = new Mesh(enemyGeo, MAT), box = new Mesh(new BoxGeometry(6, 14, 22)); box.position.y = 6; box.visible = true; (box.material as MeshBasicMaterial) = new MeshBasicMaterial({ colorWrite: false, depthWrite: false }); mesh.add(box); mesh.visible = false; mesh.castShadow = false; S.add(mesh); return { mesh, box, hp: 0, x: 0, z: 0, tz: 0, dir: 1, reload: 0, sink: 0, alive: false }; });
+  const foes: Foe[] = Array.from({ length: 6 }, () => { const mesh = new Mesh(enemyGeo, MAT2), box = new Mesh(new BoxGeometry(6, 14, 22)); box.position.y = 6; box.visible = true; (box.material as MeshBasicMaterial) = new MeshBasicMaterial({ colorWrite: false, depthWrite: false }); mesh.add(box); mesh.visible = false; mesh.castShadow = false; S.add(mesh); return { mesh, box, hp: 0, x: 0, z: 0, tz: 0, dir: 1, reload: 0, sink: 0, alive: false }; });
   foes.forEach((f, i) => add({ obj: f.box, enabled: () => app.battle && f.alive, tip: () => (sel === i ? 'Cel salwy' : 'Naciśnij, by wskazać cel salwy'), onDown: () => { sel = i; play('click'); } }));
   const mark = new Mesh(new B().cone(1.1, 2.4, 0, 0, 0, '#ffcf3a', { rx: Math.PI, n: 4 }).build(), new MeshBasicMaterial({ vertexColors: true, fog: false })); mark.visible = false; S.add(mark);
   const rafts = [[14, -52], [27, -66], [38, -48]].map(([x, z]) => { const m = new B().box(3, 0.25, 3, 0, 0, 0, '#946539').box(0.12, 3.4, 0.12, 0, 1.7, 0, '#5b3a1e').box(1.4, 0.9, 0.05, 0.75, 2.9, 0, '#c8352b').mesh(false); m.position.set(x, SEA_Y + 0.15, z); S.add(m); return { m, down: 0 }; });
