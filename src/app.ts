@@ -10,7 +10,7 @@ import { SPOT } from './world/scenery';
 export type SpotId = keyof typeof SPOT;
 const KEY = 'port-nadziei', BAK = KEY + '-kopia', OPT = KEY + '-opcje';
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* prywatne okno */ } } };
-export const opts: { music: number; smooth: boolean; lift: number; snap: number; arc: boolean } = Object.assign({ music: 0.5, smooth: false, lift: 0, snap: 30, arc: true }, (() => { try { return JSON.parse(store.get(OPT) ?? '{}'); } catch { return {}; } })());
+export const opts: { music: number; smooth: boolean; lift: number; snap: number; arc: boolean; speed: number; invert: boolean } = Object.assign({ music: 0.5, smooth: false, lift: 0, snap: 30, arc: true, speed: 1, invert: false }, (() => { try { return JSON.parse(store.get(OPT) ?? '{}'); } catch { return {}; } })());
 export const saveOpts = () => store.set(OPT, JSON.stringify(opts));
 export interface Note { text: string; kind: Ev['kind'] }
 export const app = {

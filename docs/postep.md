@@ -5,6 +5,9 @@ Etap 2 z 6: grywalny prototyp.
 ## Gotowe
 Gabinet (mapa, stół kolonii, Kongres, giełda, kronika), molo z manifestem, magazyn, namiot z targowaniem, fort z działem, najazdy, wojna o niepodległość, zapis z kopią, menu i ustawienia.
 
+## Uwagi z pierwszej gry (30.12.2026, komputer)
+Podoba się połączenie Colonization z zarządzaniem osadą, chce grać dalej. Poprawione: odwrócona mysz, za wolny chód, brak biegu (Shift; w goglach wciśnięcie lewej gałki przy ruchu płynnym), ściany zatrzymują gracza. Pomysł: cała mapa Ameryki Północnej.
+
 ## Sprawdzone
 - Zasady: 9 testów, 40 symulowanych kampanii (bot wygrywa 16; na próbie 200 kampanii 71, przed drobną poprawką podarunków).
 - Mysz w Chrome bez okna: osadnicy, zwiad, manifest, dzwon, targ, ładowanie i strzał, najazd piratów, deklaracja i cała wojna (celował skrypt), zapis i wczytanie.
