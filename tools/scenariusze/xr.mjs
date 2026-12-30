@@ -1,6 +1,6 @@
 // Pełna obsługa kontrolerami i dłońmi w emulatorze gogli
 const V=(page,js,a)=>page.evaluate(js,a);
-const setup=()=>{ const D=IWER_DEVICE; D.controlMode='programmatic'; const T=__port.world, P=T.player; const A=__port.app;
+export const setup=()=>{ const D=IWER_DEVICE; D.controlMode='programmatic'; const T=__port.world, P=T.player; const A=__port.app;
  const w=ms=>new Promise(r=>setTimeout(r,ms)); const v=()=>P.position.clone(); const Q=()=>P.quaternion.clone();
  const src=(h)=>D.primaryInputMode==='hand'?D.hands[h]:D.controllers[h];
  // ustaw kontroler w świecie w punkcie from, celując w to

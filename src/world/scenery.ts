@@ -70,12 +70,12 @@ export async function buildScenery(world: World, g: Game): Promise<Scenery> {
     const s = gb.pos.length; for (const i of [0, 2, 1, 0, 3, 2]) gb.pos.push(...p[i]); void s; const c = new Color(col), f = 0.94 + ((Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1) * 0.06; for (let i = 0; i < 6; i++) { gb.col.push(c.r * f, c.g * f, c.b * f); gb.uv.push(gbU, gbV); }
     for (const [i, j, k] of [[0, 2, 1], [0, 3, 2]]) { const a = p[i], b = p[j], q = p[k], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = q[0] - a[0], vy = q[1] - a[1], vz = q[2] - a[2]; const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], L = Math.hypot(...n) || 1; for (let r = 0; r < 3; r++) gb.nor.push(n[0] / L, n[1] / L, n[2] / L); }
   }
-  const ground = gb.mesh(false); S.add(ground);
+  const soil = MAT.clone(), ground = gb.mesh(false, soil as any); S.add(ground);
   const b = new B(); quay(b); governor(b); storehouse(b); tentHouse(b); bastion(b); S.add(b.mesh());
   // las i palmy
-  const o = new Object3D(); const plant = async (name: string, spots: [number, number, number][], shadow: boolean) => { const im = new InstancedMesh(await loadBin(name), MAT, spots.length); spots.forEach(([x, z, s], i) => { o.position.set(x, Math.max(0, hills(x, z)) - 0.05, z); o.rotation.y = i * 2.4; o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = shadow; im.receiveShadow = false; S.add(im); };
+  const o = new Object3D(); const plant = async (name: string, spots: [number, number, number][], shadow: boolean) => { const im = new InstancedMesh(await loadBin(name), MAT, spots.length); spots.forEach(([x, z, s], i) => { o.position.set(x, Math.max(0, hills(x, z)) - 0.05, z); o.rotation.y = i * 2.4; o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = shadow; im.receiveShadow = false; S.add(im); return im; };
   const pines: [number, number, number][] = []; for (let i = 0; i < 150; i++) { const a = (i * 0.618) % 1, x = -88 + a * 176, z = 27 + ((i * 7.31) % 46); pines.push([x, z, 1.1 + ((i * 3.7) % 1) * 0.8]); } for (let i = 0; i < 26; i++) { pines.push([-38 - ((i * 5.3) % 40), -6 + ((i * 7.7) % 34), 1.2], [40 + ((i * 6.1) % 40), -6 + ((i * 8.3) % 34), 1.2]); }
-  await Promise.all([plant('pine', pines, false), plant('palm', [[-9.3, -9.5, 0.9], [-23, -9, 1], [13.6, -11.3, 0.95], [7.2, 1.2, 0.85], [-7.6, 1.5, 0.9], [35, -9, 1.1], [-34, -10, 1.15]], true)]);
+  const yard: [number, number, number][] = [[-9.3, -9.5, 0.9], [-23, -9, 1], [13.6, -11.3, 0.95], [7.2, 1.2, 0.85], [-7.6, 1.5, 0.9], [35, -9, 1.1], [-34, -10, 1.15]]; const [, palms, firs] = await Promise.all([plant('pine', pines, false), plant('palm', yard, true), plant('pine', yard.map(([x, z, s]) => [x, z, s * 0.75]), true)]);
   const mesh = new Mesh(new B().build(), MAT); mesh.castShadow = mesh.receiveShadow = true; S.add(mesh);
   const flag = new Mesh(new PlaneGeometry(2.4, 1.5, 8, 1), new MeshBasicMaterial({ side: 2, vertexColors: false })); flag.position.set(16.9, 10.3, -9); S.add(flag);
   const lamps = new B(); for (const [x, y, z] of [[-4.6, 2.3, 9.9], [4.6, 2.3, 9.9], [-3.3, 1.72, -23.5], [-13.2, 3.5, -1.3], [12.7, 2.0, -6.2]] as const) lamps.ball(0.09, x, y, z, '#ffd76a', { d: 0 }); lamps.box(0.7, 0.25, 0.1, 0, 0.42, 10.08, '#ff8a2a'); S.add(lamps.mesh(false, GLOW as any));
@@ -83,7 +83,7 @@ export async function buildScenery(world: World, g: Game): Promise<Scenery> {
   const fp = flag.geometry.attributes.position;
   return {
     town: mesh, flag, shadows: () => { R.shadowMap.needsUpdate = true; },
-    refresh(game) { const tb = new B(); town(tb, game, 24); swap(mesh, tb); R.shadowMap.needsUpdate = true; },
+    refresh(game) { const y = game.port[1]; palms.visible = y >= 27; firs.visible = !palms.visible; soil.color.set(y < 16 ? '#d3e4ea' : y < 27 ? '#eef6e6' : y < 38 ? '#ffffff' : '#fff0cc'); const tb = new B(); town(tb, game, 24); swap(mesh, tb); R.shadowMap.needsUpdate = true; },
     update(_dt, t) { water.uniforms.t.value = t; const L = LAMP[app.spot] ?? LAMP.map; if (lamp.position.x !== L[0]) lamp.position.set(L[0], L[1], L[2]); clouds.position.x = Math.sin(t * 0.004) * 30; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 4 - x * 2.4) * 0.16 * (x + 1.2)); } fp.needsUpdate = true; },
   };
 }

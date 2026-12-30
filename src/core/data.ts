@@ -22,7 +22,7 @@ export const GOOD: Record<Good, GoodInfo> = {
 };
 /** Pełna nazwa w bierniku/dopełniaczu nie jest potrzebna: UI używa formy "Towar: ilość". */
 
-export type Terrain = 'lane' | 'ocean' | 'plains' | 'grass' | 'prairie' | 'savanna' | 'marsh' | 'hills' | 'mountains';
+export type Terrain = 'lane' | 'ocean' | 'plains' | 'grass' | 'prairie' | 'savanna' | 'marsh' | 'hills' | 'mountains' | 'tundra' | 'desert';
 export const TERRAIN: Record<Terrain, { name: string; forestName?: string; cost: number; open: Partial<Record<Good, number>>; forest?: Partial<Record<Good, number>> }> = {
   lane: { name: 'Szlak do Europy', cost: 1, open: { food: 4 } },
   ocean: { name: 'Morze', cost: 1, open: { food: 4 } },
@@ -33,6 +33,8 @@ export const TERRAIN: Record<Terrain, { name: string; forestName?: string; cost:
   marsh: { name: 'Bagna', cost: 2, open: { food: 2, sugar: 2, ore: 2 } },
   hills: { name: 'Wzgórza', cost: 2, open: { food: 2, ore: 4 } },
   mountains: { name: 'Góry', cost: 3, open: { ore: 4, silver: 1 } },
+  tundra: { name: 'Tundra', cost: 1, open: { food: 1, furs: 3 } },
+  desert: { name: 'Pustynia', cost: 1, open: { food: 1, cotton: 1, ore: 2 } },
 };
 
 export type Skill = 'farmer' | 'fisher' | 'sugarP' | 'tobaccoP' | 'cottonP' | 'trapper' | 'lumberjack' | 'miner' | 'silverM' | 'distiller' | 'tobacconist' | 'weaver' | 'furrier' | 'carpenter' | 'smith' | 'gunsmith' | 'preacher' | 'statesman' | 'teacher' | 'scout' | 'pioneer' | 'soldier';
@@ -129,4 +131,11 @@ export const FATHER: Record<FatherId, { name: string; kind: string; text: string
   kosciuszko: { name: 'Tadeusz Kościuszko', kind: 'Wojsko', text: 'Mury fortu wytrzymują o połowę więcej' },
 };
 export const FATHERS = Object.keys(FATHER) as FatherId[];
+/** Nazwy kolejnych kolonii; pierwsza to zawsze Port Nadziei. */
+export const TOWNS: Record<Nation, string[]> = {
+  england: ['Jamestown', 'Plymouth', 'Boston', 'Charles Town', 'Providence', 'Filadelfia', 'Savannah'],
+  france: ['Quebec', 'Montreal', 'Port Royal', 'Nowy Orlean', 'Detroit', 'Mobile', 'Trois-Rivières'],
+  spain: ['San Agustín', 'Pensacola', 'Hawana', 'Veracruz', 'San Diego', 'Monterey', 'San Francisco'],
+  dutch: ['Nowy Amsterdam', 'Fort Orange', 'Breuckelen', 'Nowy Haarlem', 'Wiltwijck', 'Pavonia', 'Zwaanendael'],
+};
 export const NAMES = ['Jan', 'Anna', 'Piotr', 'Maria', 'Tomasz', 'Ewa', 'Jakub', 'Zofia', 'Adam', 'Klara', 'Marcin', 'Helena', 'Paweł', 'Łucja', 'Szymon', 'Barbara', 'Michał', 'Róża', 'Wojciech', 'Agata', 'Stefan', 'Judyta', 'Filip', 'Dorota'];

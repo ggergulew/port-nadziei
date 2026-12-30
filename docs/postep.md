@@ -3,22 +3,23 @@
 Etap 2 z 6: grywalny prototyp.
 
 ## Gotowe
+Kontynent Ameryki Północnej z wieloma koloniami, przewożenie osadników statkiem, wozy i statki między koloniami, najazdy na różne porty.
 Gabinet (mapa, stół kolonii, Kongres, giełda, kronika), molo z manifestem, magazyn, namiot z targowaniem, fort z działem, najazdy, wojna o niepodległość, zapis z kopią, menu i ustawienia.
 
 ## Uwagi z pierwszej gry (30.12.2026, komputer)
-Podoba się połączenie Colonization z zarządzaniem osadą, chce grać dalej. Poprawione: odwrócona mysz, za wolny chód, brak biegu (Shift; w goglach wciśnięcie lewej gałki przy ruchu płynnym), ściany zatrzymują gracza. Pomysł: cała mapa Ameryki Północnej.
+Podoba się połączenie Colonization z zarządzaniem osadą, chce grać dalej. Poprawione: odwrócona mysz, za wolny chód, brak biegu (Shift; w goglach wciśnięcie lewej gałki przy ruchu płynnym), ściany zatrzymują gracza. Wybrał wiele kolonii na mapie Ameryki Północnej: zrobione tego samego dnia.
 
 ## Sprawdzone
-- Zasady: 9 testów, 40 symulowanych kampanii (bot wygrywa 16; na próbie 200 kampanii 71, przed drobną poprawką podarunków).
-- Mysz w Chrome bez okna: osadnicy, zwiad, manifest, dzwon, targ, ładowanie i strzał, najazd piratów, deklaracja i cała wojna (celował skrypt), zapis i wczytanie.
-- Emulator gogli, kontrolery i dłonie: osadnik, manifest, dzwon, ładowanie, celowanie i strzał. Kontrolery także: teleport i obrót.
-- W emulatorze na forcie około 54 wywołania rysowania i 254 tys. trójkątów.
+- Zasady: 14 testów. Symulowane kampanie: jedna kolonia 17 wygranych z 40, wiele kolonii 6 z 16.
+- Mysz w Chrome bez okna: przewijanie mapy, założenie kolonii lądem i ze statku, podróż, najazd na drugą kolonię, zapis i wczytanie, przejście starego zapisu.
+- Emulator gogli, kontrolery i dłonie: strzałka mapy, przewijanie przy brzegu, założenie kolonii, podróż. Kontrolery także: manifest, dzwon, działo, teleport.
+- W emulatorze w gabinecie do 146 wywołań rysowania i 274 tys. trójkątów (oboje oczu).
 
 ## Niesprawdzone
-Prawdziwe gogle: płynność, wygoda, czytelność napisów, dźwięk. Wozy, szlak automatyczny i zakup statków są sprawdzone tylko w zasadach, nie ręką w grze.
+Prawdziwe gogle: płynność, wygoda, czytelność napisów, dźwięk. Wozy między koloniami i zakup statków są sprawdzone tylko w zasadach.
 
 ## Dalej
-1. Sesja na goglach i poprawki. 2. Rywalizujące mocarstwa i druga kolonia. 3. Model zarabiania.
+1. Sesja na goglach i poprawki. 2. Rywalizujące mocarstwa na kontynencie. 3. Model zarabiania.
 
 ## Narzędzia
 `npm test`, `npm run build`, `npm run build:single` (jeden plik HTML), `node tools/play.mjs scenariusz.mjs` (gra w Chrome bez okna; zmienna URL).
