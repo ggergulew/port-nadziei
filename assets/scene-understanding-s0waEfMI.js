@@ -1,0 +1,1 @@
+import{s as n,t,u as s,S as i}from"./index--lvFC8dX.js";import{d as o}from"./types-BstSlzYB.js";function d(r,e){r.registerComponent(n).registerComponent(t).registerComponent(s).registerSystem(i,{priority:-1,configData:e?o({showWireFrame:e.showWireFrame}):void 0})}export{d as install};
