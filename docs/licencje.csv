@@ -1,0 +1,6 @@
+plik,autor,adres,licencja,data,wymagany podpis
+src/fonts/pirata-one-*,Pirata One Project Authors,https://fonts.google.com/specimen/Pirata+One,OFL 1.1,2026-12-30,nie (licencja w src/fonts)
+src/fonts/vollkorn-*,Vollkorn Project Authors,https://fonts.google.com/specimen/Vollkorn,OFL 1.1,2026-12-30,nie (licencja w src/fonts)
+src/fonts/bitter-*,Bitter Project Authors,https://fonts.google.com/specimen/Bitter,OFL 1.1,2026-12-30,nie (licencja w src/fonts)
+"src/gfx/models/*.bin, tools/iwsdk-assets",Meta Platforms (IWSDK),https://github.com/facebook/immersive-web-sdk,MIT,2026-12-30,nota MIT
+"pozostałe modele, ikony, dźwięki, muzyka",własne (kod projektu),,własne,2026-12-30,nie
