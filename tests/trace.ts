@@ -1,0 +1,2 @@
+import * as R from '../src/core/rules'; import { bot } from './core.test';
+const g=R.newGame(31,'france'); for(let i=0;i<70;i++){const gold=g.gold;bot(g,true); if(i%4==0||g.log[0].s.includes('splądr'))console.log(g.turn,'zł',gold,'>',g.gold,'pop',g.people.length,'sol',g.sol,'fort',g.levels.fort,'art',g.artillery,'build',g.build,g.hammers,'traded',g.stats.traded,'bitwy',g.stats.battles,JSON.stringify(Object.fromEntries(Object.entries(g.goods).filter(([,v])=>v))),g.people.map(p=>p.job.t=='b'?p.job.b.slice(0,4):p.job.t=='field'?p.job.good:p.role).join(' '))}

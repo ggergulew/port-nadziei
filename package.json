@@ -11,7 +11,8 @@
     "reference:status": "iwsdk reference status",
     "typecheck": "tsc --noEmit",
     "build": "iwsdk-blocks check && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "esbuild tests/core.test.ts --bundle --platform=node --format=esm --outfile=.test/core.mjs --log-level=warning && node --test .test/core.mjs"
   },
   "dependencies": {
     "@iwsdk/core": "1.3.0",
