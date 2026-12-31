@@ -10,6 +10,7 @@ import { add, addBlocker, remove, type Drag, type Interactable, type Pointer } f
 import { play } from '../audio';
 import { FADE, GREEN, INK, Paper, RED } from '../ui/paper';
 import { pawnGeo } from './pawns';
+import { drawBuilding, drawGround } from './engraving';
 interface Cell { id: string; x: number; y: number; w: number; h: number; cap: number; oy: number }
 interface Tok { id: number; mesh: Mesh; it: Interactable; cell: string }
 const PPM = 800, W = 2.1, H = 1.3, F = 196, FX = 34, FY = 96;
@@ -24,7 +25,7 @@ export class ColonyTable {
     add(this.board);
     // siatka stanowisk
     for (let i = 0; i < 9; i++) { const k = i > 4 ? i - 1 : i; this.cells.push({ id: i === 4 ? 'port' : 'f' + k, x: FX + (i % 3) * F, y: FY + Math.floor(i / 3) * F, w: F - 6, h: F - 6, cap: i === 4 ? 0 : 2, oy: 0.52 }); }
-    WORKSHOPS.forEach((b2, i) => this.cells.push({ id: 'b' + b2, x: 652 + (i % 5) * 200, y: 96 + Math.floor(i / 5) * 296, w: 192, h: 286, cap: 3, oy: 0.6 }));
+    WORKSHOPS.forEach((b2, i) => this.cells.push({ id: 'b' + b2, x: 652 + (i % 5) * 200, y: 96 + Math.floor(i / 5) * 296, w: 192, h: 286, cap: 3, oy: 0.65 }));
     this.cells.push({ id: 'idle', x: 34, y: 716, w: 582, h: 286, cap: 24, oy: 0.4 }); (['settler', 'scout', 'pioneer', 'soldier', 'dragoon'] as Role[]).forEach((r, i) => this.cells.push({ id: 'r' + r, x: 652 + i * 166, y: 716, w: 158, h: 286, cap: 12, oy: 0.48 }));
     app.views.push(() => this.refresh());
   }
@@ -49,7 +50,8 @@ export class ColonyTable {
   private paint() {
     const g = app.g, B2 = this.board, c = B2.c, f = R.flow(g), T = (id: string) => this.target === id; const cream = '#f4e3b8', people = R.colonists(g);
     B2.draw(() => {
-      B2.text(app.g.name, 325, 66, { size: 48, max: 560, lines: 1, font: 'head', align: 'center', color: '#ffd98a' }); B2.text('Warsztaty', 1150, 66, { size: 44, font: 'head', align: 'center', color: '#ffd98a' });
+      B2.text(app.g.name, 325, 66, { size: 48, max: 560, lines: 1, font: 'head', align: 'center', color: '#ffd98a' }); B2.text('Miasto', 1150, 66, { size: 44, font: 'head', align: 'center', color: '#ffd98a' });
+      drawGround(c, 644, 88, 1008, 604);
       for (const cell of this.cells) {
         const { x, y, w, h, id } = cell;
         if (id[0] === 'f' || id === 'port') {
@@ -58,8 +60,14 @@ export class ColonyTable {
             const by: Partial<Record<Good, number>> = {}; for (const p of R.folk(g)) if (p.job.t === 'field' && p.job.i === i) by[p.job.good] = (by[p.job.good] ?? 0) + (f.per.get(p.id) ?? 0); let ox = x + 8; c.fillStyle = '#00000038'; c.fillRect(x, y + h - 42, w, 42); const keys = Object.keys(by) as Good[]; if (keys.length) for (const k of keys) { B2.icon(isSea(t) ? 'fish' : k, ox, y + h - 40, 36); B2.text(String(by[k]), ox + 40, y + h - 10, { size: 32, bold: true, color: '#fff' }); ox += 88; } else B2.text(t.forest ? TERRAIN[t.t].forestName! : isSea(t) ? (g.levels.docks ? 'Łowisko' : 'Morze') : TERRAIN[t.t].name, x + w / 2, y + h - 12, { size: 26, align: 'center', color: '#fff', max: w - 10, lines: 1 });
           }
         } else if (id[0] === 'b') {
-          const k = id.slice(1) as BuildingId, l = g.levels[k], d = BUILDING[k]; c.fillStyle = l ? '#e6d3a8' : '#a08a62'; c.fillRect(x, y, w, h); B2.text(l ? R.levelName(g, k) : d.levels[0].name, x + w / 2, y + 36, { size: 28, bold: true, align: 'center', max: w - 12, lines: 1, color: INK });
-          if (!l) { B2.text('niezbudowane', x + w / 2, y + 150, { size: 26, align: 'center', color: '#5a4526' }); } else { const ic = d.to === 'hammers' ? 'hammer' : d.to === 'bells' ? 'bell' : d.to === 'crosses' ? 'cross' : d.to ?? 'book'; if (d.from) { B2.icon(d.from, x + 32, y + 48, 40); B2.text('→', x + w / 2, y + 80, { size: 34, align: 'center', color: FADE }); B2.icon(ic, x + w - 74, y + 48, 40); } else B2.icon(ic, x + w / 2 - 22, y + 46, 44); const q = R.folk(g).filter((p) => p.job.t === 'b' && p.job.b === k).reduce((s, p) => s + (f.per.get(p.id) ?? 0), 0); for (let s = 0; s < d.slots; s++) { c.strokeStyle = '#a98a5b'; c.lineWidth = 3; c.beginPath(); c.arc(x + w / 2 + (s - (d.slots - 1) / 2) * 60, y + h * 0.6, 24, 0, 7); c.stroke(); } if (d.to) B2.text(f.short.includes(k) ? `brak: ${GOOD[d.from!].name.toLowerCase()}` : q ? `+${q}` : '', x + w / 2, y + h - 18, { size: f.short.includes(k) ? 26 : 38, bold: true, align: 'center', color: f.short.includes(k) ? RED : GREEN }); }
+          const k = id.slice(1) as BuildingId, l = g.levels[k], d = BUILDING[k]; drawBuilding(c, k, l, x, y, w);
+          B2.text(l ? R.levelName(g, k) : d.levels[0].name, x + w / 2, y + 226, { size: 27, bold: true, align: 'center', max: w - 8, lines: 1, color: INK });
+          if (!l) { B2.text('pusta działka', x + w / 2, y + 262, { size: 24, align: 'center', color: '#6a5232' }); } else {
+            const ic = d.to === 'hammers' ? 'hammer' : d.to === 'bells' ? 'bell' : d.to === 'crosses' ? 'cross' : d.to ?? 'book'; if (d.from) { B2.icon(d.from, x + 10, y + 240, 34); B2.text('→', x + 58, y + 268, { size: 28, align: 'center', color: FADE }); B2.icon(ic, x + 72, y + 240, 34); } else B2.icon(ic, x + 40, y + 240, 34);
+            const q = R.folk(g).filter((p) => p.job.t === 'b' && p.job.b === k).reduce((s, p) => s + (f.per.get(p.id) ?? 0), 0);
+            for (let s = 0; s < d.slots; s++) { c.strokeStyle = '#7a5a38'; c.lineWidth = 3; c.beginPath(); c.arc(x + w / 2 + (s - (d.slots - 1) / 2) * 60, y + h * 0.65, 20, 0, 7); c.stroke(); }
+            if (d.to) B2.text(f.short.includes(k) ? 'brak!' : q ? `+${q}` : '', x + w - 12, y + 270, { size: 32, bold: true, align: 'right', color: f.short.includes(k) ? RED : GREEN });
+          }
         } else {
           c.fillStyle = id === 'idle' ? '#d8c08c' : '#c9ae78'; c.fillRect(x, y, w, h); if (id === 'idle') B2.text('Plac: wolni osadnicy', x + w / 2, y + 38, { size: 32, bold: true, align: 'center', color: INK }); else { const r = id.slice(1) as Role; B2.text(r === 'settler' ? 'Brama' : ROLE[r].name, x + w / 2, y + 36, { size: 28, bold: true, align: 'center', color: INK, max: w - 10, lines: 1 }); let ox = x + 12; for (const k of Object.keys(ROLE[r].cost) as Good[]) { const lack = g.goods[k] < ROLE[r].cost[k]!; B2.icon(k, ox, y + h - 46, 34); B2.text(String(ROLE[r].cost[k]), ox + 36, y + h - 18, { size: 26, bold: true, color: lack ? RED : INK }); ox += 74; } if (r === 'settler') B2.text('wyrusza w drogę', x + w / 2, y + h - 18, { size: 21, align: 'center', color: FADE }); }
         }
