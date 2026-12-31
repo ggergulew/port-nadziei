@@ -68,7 +68,7 @@ test('rejs: sprzedaż z podatkiem, zakupy, powrót i rozładunek', () => {
   assert.equal(s.where, 'fromEurope'); assert.equal(g.gold, gold + Math.round(40 * p * 0.9) - 20 * R.ask(g, 'tools'));
   const ev = R.endTurn(g); assert.ok(ev.some((e) => e.kind === 'ship')); const t = g.goods.tools; R.signManifest(g, s.id); assert.equal(g.goods.tools, t + 20);
 });
-test('cena spada przy dużej sprzedaży', () => { const g = G(); const s = g.ships[0]; g.goods.sugar = 200; for (let i = 0; i < 10; i++) R.load(g, s.id, 'sugar', 1); const p = g.price.sugar; s.cargo.sugar = 460; R.signManifest(g, s.id); R.endTurn(g); assert.ok(g.price.sugar < p); });
+test('cena spada przy dużej sprzedaży', () => { const g = G(); const s = g.ships[0]; g.goods.sugar = 200; for (let i = 0; i < 10; i++) R.load(g, s.id, 'sugar', 1); const p = g.price.sugar; s.cargo.sugar = 460; R.signManifest(g, s.id); R.endTurn(g); R.sellInEurope(g, s.id, 'sugar'); assert.ok(g.price.sugar < p); });
 test('podatek: zgoda i bojkot', () => { const g = G(); g.demand = { rate: 5, good: 'sugar' }; R.answerTax(g, true); assert.equal(g.tax, 5); g.goods.sugar = 60; g.demand = { rate: 5, good: 'sugar' }; R.answerTax(g, false); assert.equal(g.goods.sugar, 0); g.goods.sugar = 40; assert.match(R.load(g, g.ships[0].id, 'sugar', 1)!, /bojkot/); });
 test('targi: nigdy powyżej granicy, cierpliwość się kończy', () => { for (let i = 1; i < 200; i++) { const g = R.newGame(i, 'spain'); g.deal = R.makeDeal(g); const d = g.deal!; for (let k = 0; k < 40 && g.deal; k++) { R.haggle(g); if (d.kind === 'buy') assert.ok(d.price <= d.limit); else assert.ok(d.price >= d.limit); } assert.equal(g.deal, null); } });
 test('obcy atak blokuje koniec roku do rozstrzygnięcia', () => { const g = G(); g.raid = { kind: 'pirates', ships: 2, x: 12, y: 5, arrived: true, troops: 2, col: 0 }; const t = g.turn; R.endTurn(g); assert.equal(g.turn, t); R.finishBattle(g, 2, []); assert.equal(g.stats.battles, 1); R.endTurn(g); assert.equal(g.turn, t + 1); });
@@ -98,6 +98,7 @@ export function bot(g: Game, active: boolean, wide = false) {
     if (g.cur === 0 && g.gold > 600 && g.sol >= 35 && g.artillery < 6) R.buyArtillery(g); if (g.gold > 1200) R.rush(g);
     } R.use(g, 0);
     if (g.sol >= 50 && !g.war && g.artillery >= 4 && g.levels.fort >= 2) R.declare(g);
+  if (active) for (const s of g.ships) if (s.where === 'europe') { for (const k of GOODS) R.sellInEurope(g, s.id, k); while (!R.boardDocks(g, s.id, 0)); R.sailHome(g, s.id); }
   // wojnę prowadzi się z pierwszego portu
   R.endTurn(g); if (g.raid?.arrived) { const n = g.raid.ships; if (active) R.finishBattle(g, Math.max(0, n - 1), ev); else R.autoBattle(g, ev); }
 }
@@ -167,4 +168,12 @@ test('ludy: wysłani krążą przy osadzie, przyjaźni przynoszą dary, wrodzy z
   for (let i = 0; i < 5; i++) { g.turn = 1; v.mood = 50; nativesYear(g, []); assert.ok(Math.max(Math.abs(b.x - v.x), Math.abs(b.y - v.y)) <= 4 || b.going); }
   const put = () => { b.going = true; [b.x, b.y] = g.port; }; let had = g.goods[v.gives]; put(); v.mood = 80; nativesYear(g, []); assert.ok(g.goods[v.gives] > had);
   const sum = () => GOODS.reduce((n, k) => n + g.goods[k], 0); had = sum(); put(); v.mood = 10; nativesYear(g, []); assert.ok(sum() < had);
+});
+
+test('port w Europie: statek bez zamówień czeka, można sprzedać, kupić, wziąć ludzi i wrócić', () => {
+  const g = G(); calm(g); const s = g.ships[0]; g.goods.furs = 100; R.load(g, s.id, 'furs', 1); R.signManifest(g, s.id); R.endTurn(g); assert.equal(s.where, 'europe');
+  let gold = g.gold; assert.equal(R.sellInEurope(g, s.id, 'furs'), null); assert.ok(g.gold > gold); g.gold = 2000;
+  assert.equal(R.buyInEurope(g, s.id, 'tools'), null); assert.equal(s.cargo.tools, 20); g.docks.push({ klass: 'free', skill: null, price: 0 });
+  assert.equal(R.hire(g, s.id, 0), null); assert.equal(R.boardDocks(g, s.id, 0), null); assert.equal(s.people.length, 2); assert.ok(R.hire(g, s.id, 0));
+  gold = g.gold; assert.equal(R.sailHome(g, s.id), null); assert.equal(s.where, 'fromEurope'); assert.ok(R.sellInEurope(g, s.id, 'tools'));
 });

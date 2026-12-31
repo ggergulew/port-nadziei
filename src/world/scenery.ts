@@ -8,7 +8,10 @@ import { REGION } from '../core/regions';
 import type { Game } from '../core/state';
 
 export const FORT_Y = 2.6, SEA_Y = -1.15;
+/** Środek nabrzeża portu w Europie, daleko za zatoką. */
+export const HARBOR = [-80, 0, -80] as const;
 export const SPOT = {
+  harbor: [HARBOR[0], 0.04, HARBOR[2], 0],
   map: [-2, 0.15, 7.95, 0], colony: [2.15, 0.15, 7.75, 0], build: [3.25, 0.15, 8.15, -Math.PI / 2], congress: [3.25, 0.15, 5.6, -Math.PI / 2], europe: [-3.2, 0.15, 5.6, Math.PI / 2],
   pier: [-5.1, 0, -18.7, -0.45], store: [-13.2, 0, -1.3, Math.PI / 2], tent: [11, 0, -1.9, 0], fort: [24.55, FORT_Y, -11.9, 0], plaza: [0, 0, -4, 0],
 } as const;

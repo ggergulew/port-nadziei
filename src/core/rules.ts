@@ -290,6 +290,28 @@ function inEurope(g: Game, s: Ship) {
   while (g.docks.length && s.people.length < seats(s)) come(g.docks.shift()!);
   s.orders = { buy: s.auto ? s.orders.buy : {}, recruits: [], train: null }; s.where = 'fromEurope'; s.eta = REGION[g.region].voyage;
 }
+// ------------------------------------------------------------------ port w Europie
+const abroad = (g: Game, id: number) => g.ships.find((q) => q.id === id && q.where === 'europe');
+export function sellInEurope(g: Game, id: number, k: Good): string | null {
+  const s = abroad(g, id); if (!s) return 'Statek nie stoi w Europie'; if (g.boycott.includes(k)) return 'Ten towar jest objęty bojkotem';
+  const n = s.cargo[k] ?? 0; if (!n) return null; const gross = n * g.price[k]; g.gold += Math.round(gross * (1 - g.tax / 100)); g.stats.traded += gross; moveMarket(g, k, n); s.cargo[k] = 0; return null;
+}
+export function buyInEurope(g: Game, id: number, k: Good): string | null {
+  const s = abroad(g, id); if (!s) return 'Statek nie stoi w Europie'; if (g.boycott.includes(k)) return 'Ten towar jest objęty bojkotem';
+  if (shipRoom(s) < 20) return 'Ładownia pełna'; const c = ask(g, k) * 20; if (g.gold < c) return `Potrzeba ${c} dukatów`; g.gold -= c; s.cargo[k] = (s.cargo[k] ?? 0) + 20; moveMarket(g, k, -20); return null;
+}
+/** Człowiek wsiada na statek w Europie. */
+function embark(g: Game, s: Ship, r: Recruit) { const p = person(g, r.skill, r.klass); g.people.pop(); s.people.push(p); }
+export function hire(g: Game, id: number, i: number): string | null {
+  const s = abroad(g, id), r = g.pool[i]; if (!s || !r) return 'Statek nie stoi w Europie'; if (s.people.length >= seats(s)) return 'Na pokładzie nie ma miejsca'; if (g.gold < r.price) return `Potrzeba ${r.price} dukatów`;
+  g.gold -= r.price; embark(g, s, r); g.pool[i] = recruit(g); return null;
+}
+export function boardDocks(g: Game, id: number, i: number): string | null {
+  const s = abroad(g, id); if (!s || !g.docks[i]) return 'Statek nie stoi w Europie'; if (s.people.length >= seats(s)) return 'Na pokładzie nie ma miejsca'; embark(g, s, g.docks.splice(i, 1)[0]); return null;
+}
+export function sailHome(g: Game, id: number): string | null {
+  const s = abroad(g, id); if (!s) return 'Statek nie stoi w Europie'; s.where = 'fromEurope'; s.eta = REGION[g.region].voyage; log(g, `${s.name} wraca z Europy.`); return null;
+}
 export const shipPrice = (g: Game, t: ShipType) => Math.round(SHIP[t].price * (g.levels.docks >= 2 ? 0.7 : 1));
 export function buyShip(g: Game, t: ShipType): string | null {
   const c = shipPrice(g, t); if (g.war && g.levels.docks < 2) return 'Trwa wojna: potrzebna własna stocznia'; if (g.gold < c) return `Potrzeba ${c} dukatów`;
@@ -563,7 +585,7 @@ export function endTurn(g: Game): Ev[] {
   for (const s of g.ships) {
     if (s.where === 'port') use(g, s.col); if (s.arrived) { unload(g, s); ev.push({ kind: 'info', text: `${s.name}: ładunek przeniesiono do magazynu.` }); }
     if (s.where === 'port' && s.auto && !s.people.length && !g.war && !g.raid) { loadExports(g, s.id); if (bagSum(s.cargo) >= 40 || g.docks.length) { s.where = 'toEurope'; s.eta = 1; continue; } }
-    if (s.where === 'toEurope') { if (--s.eta <= 0) inEurope(g, s); } else if (s.where === 'fromEurope') { if (--s.eta <= 0) { s.where = 'port'; [s.x, s.y] = g.cols[s.col].port; s.arrived = true; ev.push({ kind: 'ship', text: `${SHIP[s.type].name} „${s.name}” wpływa do portu${g.cols.length > 1 ? ' ' + g.cols[s.col].name : ''}!` }); } }
+    if (s.where === 'toEurope') { if (--s.eta <= 0) { if (s.auto || bagSum(s.orders.buy) || s.orders.recruits.length || s.orders.train) inEurope(g, s); else { s.where = 'europe'; s.report = []; ev.push({ kind: 'ship', text: `${s.name} czeka w porcie w Europie. Popłyń tam, by handlować.` }); } } } else if (s.where === 'fromEurope') { if (--s.eta <= 0) { s.where = 'port'; [s.x, s.y] = g.cols[s.col].port; s.arrived = true; ev.push({ kind: 'ship', text: `${SHIP[s.type].name} „${s.name}” wpływa do portu${g.cols.length > 1 ? ' ' + g.cols[s.col].name : ''}!` }); } }
     s.mp = shipMoves(g, s.type) * SEA_PACE; if (s.dest) sail(g, s, ev);
     if (s.where === 'map' && g.raid && !SHIP[s.type].guns && Math.hypot(g.raid.x - s.x, g.raid.y - s.y) < 2 && rnd(g) < 0.4) seaFight(g, s, ev);
   }
