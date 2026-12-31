@@ -14,6 +14,11 @@ import { FADE, Paper, RED } from '../ui/paper';
 /** Kolory liter terenu widzianego z morza. */
 const TINT: Record<string, string> = { t: '#c9d0be', d: '#e2cb8e', r: '#cfc06a', p: '#b4b65a', g: '#7fa650', s: '#9db552', j: '#4d8a45', m: '#7d9a68', h: '#b0965a', M: '#8d8078' };
 const TREES: Record<string, number> = { j: 4, g: 2, p: 1, s: 1, m: 1, t: 1 };
+/** Wygląd wybrzeża zależny od krainy: piasek i ziemia, liście drzew, palmy w ciepłych stronach. */
+const LOOK: Partial<Record<RegionId, { leaf?: string; palm?: boolean; tint?: Record<string, string> }>> = {
+  central: { palm: true }, south: { palm: true, leaf: '#2e7d32' }, africa: { palm: true, tint: { s: '#c2a94e', d: '#dfb46a' } }, india: { palm: true, tint: { p: '#c9a063' } }, oceania: { palm: true, leaf: '#1f8a5a' },
+  mideast: { palm: true, tint: { d: '#efdcab', r: '#d9bf7e', p: '#cbb171' } }, china: { leaf: '#5c9a62' }, japan: { leaf: '#d98aa0' }, australia: { leaf: '#7d8f5c', tint: { d: '#c9774a', r: '#c98f55', s: '#b9954e' } },
+};
 /** Pole mapy w metrach, pokład nad zatoką i promień widocznego wybrzeża w polach. */
 const S = 12, DECK = [0, 0, -120] as const, CHUNK = 6, REACH = 2;
 const BOW = [0, -0.25, 0.25];
@@ -29,14 +34,15 @@ const hash = (a: number, b: number, k: number) => (((a * 73856093) ^ (b * 193496
 
 /** Jeden kafel wybrzeża: CHUNK x CHUNK pól. */
 function chunk(cx: number, cy: number): Mesh {
-  const b = new B();
+  const b = new B(), look = LOOK[trip!.region] ?? {};
   for (let j = cy * CHUNK; j < (cy + 1) * CHUNK; j++) for (let i = cx * CHUNK; i < (cx + 1) * CHUNK; i++) {
     const l = letter(i, j); if (l === '~') continue;
     const px = (i + 0.5) * S, pz = (j + 0.5) * S, top = -0.45 + hash(i, j, 1) * 0.3;
-    b.box(S, top + 2, S, px, (top - 2) / 2, pz, TINT[l]);
+    b.box(S, top + 2, S, px, (top - 2) / 2, pz, look.tint?.[l] ?? TINT[l]);
     if (l === 'M') b.cone(S * 0.55, 9 + hash(i, j, 2) * 7, px, top + 5, pz, '#8d8078', { n: 5 });
     else if (l === 'h') b.cone(S * 0.6, 3 + hash(i, j, 2) * 3, px, top + 1.5, pz, '#9c8a55', { n: 6 });
-    for (let k = 0; k < (TREES[l] ?? 0); k++) { const h = 2 + hash(i, j, k + 3) * 2.5; b.cone(1.1, h, px + (hash(i, j, k + 7) - 0.5) * S * 0.8, top + h / 2, pz + (hash(i, j, k + 11) - 0.5) * S * 0.8, l === 'j' ? '#2f6a34' : '#3f7a36', { n: 5 }); }
+    for (let k = 0; k < (TREES[l] ?? 0); k++) { const h = 2 + hash(i, j, k + 3) * 2.5; const tx = px + (hash(i, j, k + 7) - 0.5) * S * 0.8, tz = pz + (hash(i, j, k + 11) - 0.5) * S * 0.8, leaf = look.leaf ?? (l === 'j' ? '#2f6a34' : '#3f7a36');
+      if (look.palm && l !== 't' && l !== 'h') { b.box(0.22, h, 0.22, tx, top + h / 2, tz, '#8a6a45'); b.cone(1.5, 0.7, tx, top + h, tz, leaf, { n: 6 }); } else b.cone(1.1, h, tx, top + h / 2, tz, leaf, { n: 5 }); }
   }
   const m = new Mesh(b.build(), MAT); world.add(m); return m;
 }

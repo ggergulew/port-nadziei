@@ -122,3 +122,7 @@ test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od
 });
 
 test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portugal'), es = R.newGame(1, 'spain'); assert.ok(pt.ships[0].mp > es.ships[0].mp); });
+
+test('bogactwa krainy: z pola o 1 więcej', () => {
+  assert.ok(R.rich('america', 'tobacco') && !R.rich('america', 'silver') && R.rich('mideast', 'silver'));
+});
