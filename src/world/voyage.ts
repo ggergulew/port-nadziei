@@ -83,7 +83,7 @@ function draw() {
   panel.draw(() => {
     const W = panel.W, g = goal(), near = spot && nearest(REGION[trip!.region].places, ...spot);
     panel.text(REGION[trip!.region].name, W / 2, 62, { size: 48, font: 'head', align: 'center', color: RED, max: W - 40, lines: 1 });
-    panel.text(spot ? (near![1] < 3.5 ? near![0][0] : 'Dzikie wybrzeże') + ': można lądować.' : 'Płyń wzdłuż brzegu i wybierz miejsce.', W / 2, 112, { size: 30, align: 'center', color: FADE, max: W - 40, lines: 1 });
+    panel.text(spot ? (near![1] < 7 ? near![0][0] : 'Dzikie wybrzeże') + ': można lądować.' : 'Płyń wzdłuż brzegu i wybierz miejsce.', W / 2, 112, { size: 30, align: 'center', color: FADE, max: W - 40, lines: 1 });
     SPEEDS.forEach(([s, v], i) => panel.button(30 + i * 255, 140, 245, 72, s, () => { speed = v; draw(); }, { on: speed === v, size: 32 }));
     panel.button(30, 232, W - 60, 82, 'Załóż kolonię tutaj', found, { on: !!spot, off: !spot, size: 40 });
     panel.button(30, 334, 500, 62, `Dopłyń od razu: ${g.name}`, () => { approach(g.land, 2); tick = 0; draw(); }, { size: 28 });
@@ -132,7 +132,7 @@ function end() { trip = null; speed = 0; held = false; vignette(false); show(fal
 function abort() { end(); app.title(); app.menu = true; app.refresh(); }
 function found() {
   if (!trip || !spot) return; const t = { ...trip, land: spot }, [p, d] = nearest(REGION[t.region].places, ...spot); end();
-  app.start(t); app.note(`Lądujesz: ${d < 3.5 ? p[0] : 'dzikie wybrzeże'}. Tu stanie Port Nadziei.`, 'ship');
+  app.start(t); app.note(`Lądujesz: ${d < 7 ? p[0] : 'dzikie wybrzeże'}. Tu stanie Port Nadziei.`, 'ship');
 }
 export function buildVoyage(framed: (p: Paper, x: number, y: number, z: number, ry: number, o?: { rx?: number }) => Group) {
   helm(); boat.add(world); // boat obraca, world przesuwa
