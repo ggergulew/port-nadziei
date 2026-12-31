@@ -107,12 +107,13 @@ export const ROLE: Record<Role, { name: string; moves: number; cost: Partial<Rec
   wagon: { name: 'Wóz kupiecki', moves: 2, cost: { tools: 20, lumber: 20 }, str: 0 },
 };
 
-export type Nation = 'england' | 'france' | 'spain' | 'dutch';
+export type Nation = 'england' | 'france' | 'spain' | 'dutch' | 'portugal';
 export const NATION: Record<Nation, { name: string; king: string; colors: [string, string, string]; bonus: string }> = {
   england: { name: 'Anglia', king: 'Król Anglii', colors: ['#c8352b', '#f4efe2', '#c8352b'], bonus: 'Imigranci przybywają o 1/3 szybciej' },
   france: { name: 'Francja', king: 'Król Francji', colors: ['#2c4fa3', '#f4efe2', '#e2b93b'], bonus: 'Lepsze stosunki z sąsiadami' },
   spain: { name: 'Hiszpania', king: 'Król Hiszpanii', colors: ['#e2a52b', '#b8322a', '#e2a52b'], bonus: 'Bogatsze odkrycia zwiadowców' },
   dutch: { name: 'Niderlandy', king: 'Namiestnik Niderlandów', colors: ['#e07a2c', '#f4efe2', '#2c4fa3'], bonus: 'Stabilne ceny i większy statek' },
+  portugal: { name: 'Portugalia', king: 'Król Portugalii', colors: ['#1f6b3a', '#e2b93b', '#c8352b'], bonus: 'Statki płyną dalej w jednej turze' },
 };
 
 export type FatherId = 'smith' | 'fugger' | 'penn' | 'franklin' | 'hudson' | 'casas' | 'washington' | 'revere' | 'jefferson' | 'paine' | 'pulaski' | 'kosciuszko';
@@ -137,5 +138,6 @@ export const TOWNS: Record<Nation, string[]> = {
   france: ['Quebec', 'Montreal', 'Port Royal', 'Nowy Orlean', 'Detroit', 'Mobile', 'Trois-Rivières'],
   spain: ['San Agustín', 'Pensacola', 'Hawana', 'Veracruz', 'San Diego', 'Monterey', 'San Francisco'],
   dutch: ['Nowy Amsterdam', 'Fort Orange', 'Breuckelen', 'Nowy Haarlem', 'Wiltwijck', 'Pavonia', 'Zwaanendael'],
+  portugal: ['Santa Cruz', 'São Vicente', 'Porto Seguro', 'Olinda', 'Salvador', 'Belém', 'Recife'],
 };
 export const NAMES = ['Jan', 'Anna', 'Piotr', 'Maria', 'Tomasz', 'Ewa', 'Jakub', 'Zofia', 'Adam', 'Klara', 'Marcin', 'Helena', 'Paweł', 'Łucja', 'Szymon', 'Barbara', 'Michał', 'Róża', 'Wojciech', 'Agata', 'Stefan', 'Judyta', 'Filip', 'Dorota'];

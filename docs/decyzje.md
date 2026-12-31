@@ -19,3 +19,4 @@
 - **W Afryce i Indiach też tylko handel.** Miejscowe ludy to partnerzy o wymyślonych nazwach. Handlu ludźmi w grze nie ma i nie będzie.
 - **Trudność:** złoto na start, podatki, siła i częstość najazdów, zapał kolonii. Sprawdzona symulacjami: im trudniej, tym mniej wygranych.
 - **Menu główne** stoi na końcu molo. Esc otwiera je w grze. Jeden zapis; nowa wyprawa ostrzega, zanim go zastąpi.
+- **Portugalia jako piąte państwo** (prośba właściciela gry, 31.12.2026). Premia: statki mają o jeden ruch więcej w turze.

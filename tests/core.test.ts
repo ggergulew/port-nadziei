@@ -91,12 +91,12 @@ export function bot(g: Game, active: boolean, wide = false) {
   R.endTurn(g); if (g.raid?.arrived) { const n = g.raid.ships; if (active) R.finishBattle(g, Math.max(0, n - 1), ev); else R.autoBattle(g, ev); }
 }
 test('kampanie w Afryce i Indiach, każda trudność: stan poprawny, da się wygrać', () => {
-  const rows: string[] = []; for (const region of ['africa', 'india'] as const) for (const level of [0, 1, 2] as const) { let wins = 0, people = 0; for (let s = 1; s <= 24; s++) { const all = landings(region), g = R.newGame(s * 13, (['england', 'france', 'spain', 'dutch'] as const)[s % 4], { region, land: all[(s * 37) % all.length], level }); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true); for (const k of GOODS) assert.ok(Number.isFinite(g.goods[k]) && g.goods[k] >= 0); assert.ok(g.people.length > 0); } people += g.people.length; if (g.over === 'won') wins++; assert.deepEqual(R.decode(R.encode(g)), g); } rows.push(`${region} trudność ${level}: wygrane ${wins}/24, średnio ludzi ${Math.round(people / 24)}`); }
+  const rows: string[] = []; for (const region of ['africa', 'india'] as const) for (const level of [0, 1, 2] as const) { let wins = 0, people = 0; for (let s = 1; s <= 24; s++) { const all = landings(region), g = R.newGame(s * 13, (['england', 'france', 'spain', 'dutch', 'portugal'] as const)[s % 5], { region, land: all[(s * 37) % all.length], level }); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true); for (const k of GOODS) assert.ok(Number.isFinite(g.goods[k]) && g.goods[k] >= 0); assert.ok(g.people.length > 0); } people += g.people.length; if (g.over === 'won') wins++; assert.deepEqual(R.decode(R.encode(g)), g); } rows.push(`${region} trudność ${level}: wygrane ${wins}/24, średnio ludzi ${Math.round(people / 24)}`); }
   console.log(rows.join('\n'));
 });
 test('kampanie z wieloma koloniami: stan poprawny, kolonie żyją', () => {
   let most = 0, wins = 0; const rows: string[] = [];
-  for (let s = 1; s <= 16; s++) { const g = R.newGame(s * 17, (['england', 'france', 'spain', 'dutch'] as const)[s % 4]); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true, true); for (const c of g.cols) for (const k of GOODS) assert.ok(Number.isFinite(c.goods[k]) && c.goods[k] >= 0, `${s} ${c.name} ${k}`); assert.ok(g.people.every((p) => g.cols[p.col])); } most = Math.max(most, g.cols.length); if (g.over === 'won') wins++; rows.push(`${g.over} tura ${g.turn} kolonie ${g.cols.map((c) => R.folk(g, c.id).length).join('/')} złoto ${g.gold} SoL ${g.sol} działa ${g.cols[0].artillery} statki ${g.ships.length} odkryte ${g.stats.explored}`); const h = R.decode(R.encode(g))!; assert.deepEqual(h, g); }
+  for (let s = 1; s <= 16; s++) { const g = R.newGame(s * 17, (['england', 'france', 'spain', 'dutch', 'portugal'] as const)[s % 5]); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true, true); for (const c of g.cols) for (const k of GOODS) assert.ok(Number.isFinite(c.goods[k]) && c.goods[k] >= 0, `${s} ${c.name} ${k}`); assert.ok(g.people.every((p) => g.cols[p.col])); } most = Math.max(most, g.cols.length); if (g.over === 'won') wins++; rows.push(`${g.over} tura ${g.turn} kolonie ${g.cols.map((c) => R.folk(g, c.id).length).join('/')} złoto ${g.gold} SoL ${g.sol} działa ${g.cols[0].artillery} statki ${g.ships.length} odkryte ${g.stats.explored}`); const h = R.decode(R.encode(g))!; assert.deepEqual(h, g); }
   console.log(rows.join('\n'), `\nwiele kolonii: wygrane ${wins}/16`); assert.ok(most >= 3);
 });
 test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od razu', () => {
@@ -113,3 +113,5 @@ test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od
   }
   console.log(rows.join('\n'), `\nwygrane ${wins}/${N}`); assert.ok(wins > N * 0.3 && wins < N);
 });
+
+test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portugal'), es = R.newGame(1, 'spain'); assert.ok(pt.ships[0].mp > es.ships[0].mp); });
