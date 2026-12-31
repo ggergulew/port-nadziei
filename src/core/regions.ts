@@ -60,5 +60,5 @@ export const REGION: Record<RegionId, Region> = {
   },
 };
 /** Miejsce startu proponowane dla państwa. */
-export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { america: { england: 3, france: 0, spain: 4, dutch: 2 }, africa: { england: 5, france: 0, spain: 1, dutch: 4 }, india: { england: 3, france: 4, spain: 7, dutch: 7 } };
+export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { america: { england: 3, france: 0, spain: 4, dutch: 2, portugal: 1 }, africa: { england: 5, france: 0, spain: 1, dutch: 4, portugal: 3 }, india: { england: 3, france: 4, spain: 7, dutch: 7, portugal: 1 } };
 export const nearest = (l: Place[], x: number, y: number): [Place, number] => l.reduce<[Place, number]>((b, p) => { const d = Math.hypot(p[1] - x - 0.5, p[2] - y - 0.5); return d < b[1] ? [p, d] : b; }, [l[0], 1e9]);

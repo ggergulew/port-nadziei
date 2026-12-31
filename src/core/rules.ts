@@ -25,7 +25,7 @@ export const ports = (g: Game) => g.cols.map((c) => c.port);
 /** Ludzie tej kolonii razem z jej oddziałami w polu. */
 export const folk = (g: Game, id = g.cur) => g.people.filter((p) => p.col === id);
 const landMoves = (p: Person) => ROLE[p.role].moves * LAND_PACE * (p.skill === 'scout' && p.role === 'scout' ? 1.25 : 1);
-const seaMoves = (s: Ship) => SHIP[s.type].moves * SEA_PACE;
+export const shipMoves = (g: Game, t: ShipType) => SHIP[t].moves + (g.nation === 'portugal' ? 1 : 0);
 const newColony = (id: number, name: string, port: [number, number], goods: Bag): Colony => ({
   id, name, port, goods: { ...(Object.fromEntries(GOODS.map((k) => [k, 0])) as Record<Good, number>), ...goods }, hammers: 0, build: 'fort', artillery: 0,
   levels: Object.fromEntries(BUILDINGS.map((b) => [b, BUILDING[b].start])) as Record<BuildingId, number>,
@@ -66,7 +66,8 @@ function person(g: Game, skill: Skill | null, klass: Person['klass'] = 'free', j
 }
 function addShip(g: Game, type: ShipType, where: Ship['where']): Ship {
   const names = ['Nadzieja', 'Święta Barbara', 'Jaskółka', 'Zorza', 'Wierna', 'Gwiazda Morza', 'Bałtyk', 'Syrena'];
-  const s: Ship = { id: g.nextId++, type, name: names[g.ships.length % names.length], where, x: g.port[0], y: g.port[1], dest: null, mp: SHIP[type].moves * SEA_PACE, eta: 0, col: g.cur, land: null, cargo: {}, people: [], orders: { buy: {}, recruits: [], train: null }, arrived: false, auto: false, report: [] };
+  const s: Ship = { id: g.nextId++, type, name: names[g.ships.length % names.length], where, x: g.port[0], y: g.port[1], dest: null, mp: 0, eta: 0, col: g.cur, land: null, cargo: {}, people: [], orders: { buy: {}, recruits: [], train: null }, arrived: false, auto: false, report: [] };
+  s.mp = shipMoves(g, s.type) * SEA_PACE;
   g.ships.push(s); return s;
 }
 function recruit(g: Game): Recruit {
@@ -551,7 +552,7 @@ export function endTurn(g: Game): Ev[] {
     if (s.where === 'port') use(g, s.col); if (s.arrived) { unload(g, s); ev.push({ kind: 'info', text: `${s.name}: ładunek przeniesiono do magazynu.` }); }
     if (s.where === 'port' && s.auto && !s.people.length && !g.war && !g.raid) { loadExports(g, s.id); if (bagSum(s.cargo) >= 40 || g.docks.length) { s.where = 'toEurope'; s.eta = 1; continue; } }
     if (s.where === 'toEurope') { if (--s.eta <= 0) inEurope(g, s); } else if (s.where === 'fromEurope') { if (--s.eta <= 0) { s.where = 'port'; [s.x, s.y] = g.cols[s.col].port; s.arrived = true; ev.push({ kind: 'ship', text: `${SHIP[s.type].name} „${s.name}” wpływa do portu${g.cols.length > 1 ? ' ' + g.cols[s.col].name : ''}!` }); } }
-    s.mp = seaMoves(s); if (s.dest) sail(g, s, ev);
+    s.mp = shipMoves(g, s.type) * SEA_PACE; if (s.dest) sail(g, s, ev);
     if (s.where === 'map' && g.raid && !SHIP[s.type].guns && Math.hypot(g.raid.x - s.x, g.raid.y - s.y) < 2 && rnd(g) < 0.4) seaFight(g, s, ev);
   }
   use(g, home);
