@@ -21,10 +21,11 @@ export function buildEurope(framed: (p: Paper, x: number, y: number, z: number, 
   const folk = new Mesh(new B().build(), MAT); folk.castShadow = false; S.add(folk);
   const trade = new Paper(1.75, 1.3, 760); framed(trade, hx - 1.6, 1.55, hz - 2.2, 0.55);
   const men = new Paper(1.15, 1.3, 760); framed(men, hx + 1.35, 1.55, hz - 2.3, -0.5);
-  let sel = 0;
+  let sel = 0, drawn = '';
   const here = () => app.g.ships.filter((s) => s.where === 'europe');
   app.views.push(() => {
-    const g = app.g; ship.visible = !!here().length; if (ship.visible) ship.geometry = shipGeo(here()[sel % here().length].type, NATION[g.nation].colors);
+    const g = app.g, key = JSON.stringify([g.seed, g.gold, g.tax, g.pool, g.docks, g.boycott, g.price, here(), sel]); if (key === drawn) return; drawn = key; // rysuje tylko po zmianie
+    ship.visible = !!here().length; if (ship.visible) ship.geometry = shipGeo(here()[sel % here().length].type, NATION[g.nation].colors);
     // ludzie na nabrzeżu: płatni po lewej, imigranci po prawej
     const f = new B(); [...g.pool, ...g.docks.slice(0, 6)].forEach((r, i) => { f.push(hx - 1.7 + (i % 5) * 0.85, 0.04, hz - 3.6 - Math.floor(i / 5) * 0.8, 0.2 - (i % 3) * 0.2); figure(f, { coat: COAT[r.klass], hat: r.klass === 'criminal' ? null : '#5b3a1e', long: i % 2 === 1 }); f.pop(); }); swap(folk, f);
     trade.draw(() => {

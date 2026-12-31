@@ -46,7 +46,7 @@ export class MapTable {
   pan(dx: number, dy: number) { const a = ox, b = oy; ox = clamp(ox + dx, 0, MAP_W - VW); oy = clamp(oy + dy, 0, MAP_H - VH); if (a !== ox || b !== oy) { this.dots.count = 0; app.onPan.forEach((f) => f()); this.refresh(); } }
   private tileOf(p: Vector3): [number, number] { return [Math.round((p.x - this.root.position.x) / T + (VW - 1) / 2) + ox, Math.round((p.z - this.root.position.z) / T + (VH - 1) / 2) + oy]; }
   /** Pionek tuż obok wskazanego punktu, żeby nie trzeba było trafiać w sam maszt. */
-  private close(q: Vector3): Tok | null { let best: Tok | null = null, d = 0.065; for (const t of this.toks.values()) if (t.mesh.visible) { const e = Math.hypot(q.x - this.root.position.x - t.mesh.position.x, q.z - this.root.position.z - t.mesh.position.z); if (e < d) { d = e; best = t; } } return best; }
+  private close(q: Vector3): Tok | null { let best: Tok | null = null, d = 0.065; for (const t of this.toks.values()) if (t.mesh.visible && t.kind !== 'foe' && t.kind !== 'brave') { const e = Math.hypot(q.x - this.root.position.x - t.mesh.position.x, q.z - this.root.position.z - t.mesh.position.z); if (e < d) { d = e; best = t; } } return best; }
   private tileAt(p: Pointer): [number, number] | null { this.root.updateMatrixWorld(true); plane.setFromNormalAndCoplanarPoint(n.set(0, 1, 0), v.set(0, this.root.position.y + 0.03, 0)); if (p.near) v.copy(p.hand); else if (!p.ray.ray.intersectPlane(plane, v)) return null; const [x, y] = this.tileOf(v); return shown(x, y) ? [x, y] : null; }
   private tileTip(h: Intersection): string | null {
     if (!app.playing) return null; const k = this.close(h.point); if (k) return this.tip(k); const [x, y] = this.tileOf(h.point); if (!inside(x, y)) return null; const g = app.g, t = g.tiles[at(x, y)]; if (!t.seen) return isSea(t) ? 'Nieznane wody' : 'Ziemia nieznana';
@@ -66,7 +66,7 @@ export class MapTable {
   }
   /** Wejście na statek albo wysadzenie ludzi na brzeg: ruch między morzem a lądem. */
   private crossing(k: Tok, src: { x: number; y: number }, t: [number, number]): boolean {
-    const g = app.g, sea = isSea(g.tiles[at(...t)]); if (k.kind === 'ship') return !sea && !!(src as Ship).people.length && !g.villages.some((q) => q.x === t[0] && q.y === t[1]) && RING.some(([dx, dy]) => inside(t[0] + dx, t[1] + dy) && isSea(g.tiles[at(t[0] + dx, t[1] + dy)]));
+    const g = app.g, sea = isSea(g.tiles[at(...t)]); if (k.kind === 'ship') return !sea && !!(src as Ship).people.length && !g.villages.some((q) => q.x === t[0] && q.y === t[1]) && !rivalTownAt(g, ...t) && RING.some(([dx, dy]) => inside(t[0] + dx, t[1] + dy) && isSea(g.tiles[at(t[0] + dx, t[1] + dy)]));
     return k.kind === 'unit' && sea && g.ships.some((s) => (s.where === 'port' || s.where === 'map') && !s.arrived && s.people.length < R.seats(s) && Math.max(Math.abs(s.x - src.x), Math.abs(s.y - src.y), Math.abs(s.x - t[0]), Math.abs(s.y - t[1])) <= 1);
   }
   /** Listwa przed mapą: podpowiedź albo przycisk zakładania kolonii. */
@@ -81,7 +81,7 @@ export class MapTable {
     const want = new Map<string, { kind: Kind; id: number; x: number; y: number; geo: BufferGeometry; ry: number; far?: boolean }>();
     for (const p of g.people) if (p.job.t === 'unit') want.set('u' + p.id, { kind: 'unit', id: p.id, x: p.x, y: p.y, geo: pawnGeo(p), ry: 0 });
     g.others.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('f' + i, { kind: 'foe', id: i, x: o.x, y: o.y, geo: foeGeo(NATION[g.rivals[o.side].nation].colors), ry: 0 }); });
-    g.braves.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('n' + i, { kind: 'brave', id: i, x: o.x, y: o.y, geo: braveGeo(), ry: 0 }); });
+    g.braves.forEach((o, i) => { const home = g.villages[o.v]; if ((o.x !== home.x || o.y !== home.y) && g.tiles[at(o.x, o.y)].seen) want.set('n' + i, { kind: 'brave', id: i, x: o.x, y: o.y, geo: braveGeo(), ry: 0 }); });
     for (const w of g.wagons) want.set('w' + w.id, { kind: 'wagon', id: w.id, x: w.x, y: w.y, geo: wagonGeo(), ry: 0.6 });
     for (const s of g.ships) { const far = s.where === 'toEurope' || s.where === 'fromEurope' || s.where === 'europe'; const d = s.where === 'port' ? RING.find(([dx, dy]) => inside(s.x + dx, s.y + dy) && isSea(g.tiles[at(s.x + dx, s.y + dy)])) ?? [1, 0] : [0, 0], x = far ? ox + VW + 0.22 : s.x + d[0] * 0.8, y = far ? oy + (g.ships.indexOf(s) % 5) * 1.35 : s.y + d[1] * 0.8; want.set('s' + s.id, { kind: 'ship', id: s.id, x, y, far, geo: shipGeo(s.type, NATION[g.nation].colors), ry: far && s.where === 'fromEurope' ? -Math.PI / 2 : Math.PI / 2 }); }
     for (const [k, t] of this.toks) if (!want.has(k)) { this.root.remove(t.mesh); remove(t.it); this.toks.delete(k); }

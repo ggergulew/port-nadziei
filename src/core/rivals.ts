@@ -30,6 +30,8 @@ function declare(g: Game, i: number, ev: Ev[], why: string) {
 /** Oddział wszedł na pole obcego miasta albo wojska. Zwraca true, gdy marsz się kończy. */
 export function meetRival(g: Game, p: Person, x: number, y: number, ev: Ev[]): boolean {
   const army = g.others.find((o) => o.x === x && o.y === y), town = rivalTownAt(g, x, y); if (!army && !town) return false;
+  // p.dest znika, gdy to pole było celem rozkazu; przechodząc obok nikt nie walczy ani nie płaci
+  if (p.dest) return false;
   const i = town?.i ?? army!.side, r = g.rivals[i], name = NATION[r.nation].name, str = ROLE[p.role].str * (p.skill === 'soldier' ? 1.5 : 1);
   if (p.role === 'soldier' || p.role === 'dragoon') {
     declare(g, i, ev, 'zaatakowałeś ich ludzi.');
@@ -51,7 +53,7 @@ export function rivalsYear(g: Game, ev: Ev[]): void {
   g.rivals.forEach((r, i) => {
     if (!r.towns.length) return;
     if (g.turn % 6 === 0) for (const t of r.towns) t.size = Math.min(8, t.size + 1);
-    if (g.turn % 18 === 0 && r.towns.length < 3) { const p = site(g, rnd(g), 6, r.towns[0]); if (p) { r.towns.push({ name: TOWNS[r.nation][r.towns.length], x: p[0], y: p[1], size: 1 }); const s = `${NATION[r.nation].name} zakłada miasto ${r.towns[r.towns.length - 1].name}.`; ev.push({ kind: 'info', text: s }); log(g, s); } }
+    if (g.turn % 18 === 0 && r.towns.length < 3) { const p = site(g, rnd(g), 6, r.towns[0]); if (p) { r.towns.push({ name: TOWNS[r.nation].find((n) => r.towns.every((t) => t.name !== n))!, x: p[0], y: p[1], size: 1 }); const s = `${NATION[r.nation].name} zakłada miasto ${r.towns[r.towns.length - 1].name}.`; ev.push({ kind: 'info', text: s }); log(g, s); } }
     // spór: im bliżej sąsiad i wyższy poziom, tym częściej
     const close = r.towns.some((t) => mine(g).some((c) => far(t, c) <= 30));
     if (!r.war && !g.war && g.turn > 20 && close && rnd(g) < [0.01, 0.025, 0.04][g.level]) declare(g, i, ev, 'spór o ziemię.');

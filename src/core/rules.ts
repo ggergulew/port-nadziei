@@ -294,7 +294,10 @@ function inEurope(g: Game, s: Ship) {
 const abroad = (g: Game, id: number) => g.ships.find((q) => q.id === id && q.where === 'europe');
 export function sellInEurope(g: Game, id: number, k: Good): string | null {
   const s = abroad(g, id); if (!s) return 'Statek nie stoi w Europie'; if (g.boycott.includes(k)) return 'Ten towar jest objęty bojkotem';
-  const n = s.cargo[k] ?? 0; if (!n) return null; const gross = n * g.price[k]; g.gold += Math.round(gross * (1 - g.tax / 100)); g.stats.traded += gross; moveMarket(g, k, n); s.cargo[k] = 0; return null;
+  let gross = 0;
+  // partiami, a cena spada przed wypłatą: inaczej kupno i sprzedaż w kółko dawałyby złoto z niczego
+  for (let n = s.cargo[k] ?? 0; n > 0; n -= 20) { const lot = Math.min(20, n); moveMarket(g, k, lot); gross += lot * g.price[k]; }
+  g.gold += Math.round(gross * (1 - g.tax / 100)); g.stats.traded += gross; s.cargo[k] = 0; return null;
 }
 export function buyInEurope(g: Game, id: number, k: Good): string | null {
   const s = abroad(g, id); if (!s) return 'Statek nie stoi w Europie'; if (g.boycott.includes(k)) return 'Ten towar jest objęty bojkotem';
@@ -398,7 +401,7 @@ function walk(g: Game, p: Person, ev: Ev[]) {
     if (t.rumor) { t.rumor = false; rumor(g, p, ev); if (!g.people.includes(p)) return false; }
     const v = g.villages.find((q) => q.x === x && q.y === y); if (v) { visit(g, p, v.id, ev); return false; }
     if (meetRival(g, p, x, y, ev)) return false;
-    const br = braveAt(g, x, y); if (br) { meetBrave(g, p, br, ev); return false; }
+    const br = braveAt(g, x, y); if (br) meetBrave(g, p, br, ev);
     if (p.role === 'pioneer' && !p.dest) improve(g, p, t, ev);
     return true;
   });
@@ -633,7 +636,7 @@ export interface Goal { text: string; /** Jak to zrobić, krok po kroku. */ how:
 export const GOALS: Goal[] = [
   { text: 'Daj pracę wolnemu osadnikowi', how: 'Na stole kolonii złap ludzika i przeciągnij na pole lub do warsztatu. Zacznij od żywności i drewna.', where: 'colony', done: (g) => g.stats.moved > 0 },
   { text: 'Odkryj nieznany ląd', how: 'Na stole mapy złap zwiadowcę i przeciągnij go w jasne pola. Ruiny dają złoto.', where: 'map', done: (g) => g.stats.explored > 0 },
-  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar na statek i podpisz manifest piórem.', where: 'pier', done: (g) => g.stats.manifests > 0 },
+  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar i podpisz manifest piórem. Po roku statek czeka w porcie w Europie: popłyń tam i sprzedaj.', where: 'pier', done: (g) => g.stats.manifests > 0 },
   { text: 'Zakończ rok', how: 'Uderz w dzwonek przy stole mapy. Wtedy ludzie zbierają plony, a statki płyną do Europy i dalej.', where: 'map', done: (g) => g.turn > 1 },
   { text: 'Dobij targu z wysłannikiem', how: 'Co kilka lat do namiotu przychodzi wysłannik osady. Targuj się lub przyjmij ofertę.', where: 'tent', done: (g) => g.stats.deals > 0 },
   { text: 'Odeprzyj pierwszy najazd', how: 'Gdy wróg wpłynie do zatoki: proch, kula, stempel, potem celuj i przyłóż lont.', where: 'fort', done: (g) => g.stats.battles > 0 },

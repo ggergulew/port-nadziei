@@ -175,5 +175,6 @@ test('port w Europie: statek bez zamówień czeka, można sprzedać, kupić, wzi
   let gold = g.gold; assert.equal(R.sellInEurope(g, s.id, 'furs'), null); assert.ok(g.gold > gold); g.gold = 2000;
   assert.equal(R.buyInEurope(g, s.id, 'tools'), null); assert.equal(s.cargo.tools, 20); g.docks.push({ klass: 'free', skill: null, price: 0 });
   assert.equal(R.hire(g, s.id, 0), null); assert.equal(R.boardDocks(g, s.id, 0), null); assert.equal(s.people.length, 2); assert.ok(R.hire(g, s.id, 0));
+  for (const k of GOODS) { g.gold = 100000; s.cargo = {}; for (let i = 0; i < 20; i++) R.buyInEurope(g, s.id, k); R.sellInEurope(g, s.id, k); assert.ok(g.gold <= 100000, `zysk z niczego: ${k}`); }
   gold = g.gold; assert.equal(R.sailHome(g, s.id), null); assert.equal(s.where, 'fromEurope'); assert.ok(R.sellInEurope(g, s.id, 'tools'));
 });
