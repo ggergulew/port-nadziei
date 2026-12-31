@@ -1,8 +1,8 @@
 import type { BuildingId, FatherId, Good, Nation, Role, ShipType, Skill, Terrain } from './data';
 import type { RegionId } from './regions';
 export type Level = 0 | 1 | 2;
-export const SAVE_VERSION = 2;
-export const MAP_W = 64, MAP_H = 50;
+export const SAVE_VERSION = 3;
+export const MAP_W = 128, MAP_H = 100;
 export interface Tile { t: Terrain; forest: boolean; seen: boolean; plow: boolean; road: boolean; rumor: boolean; bonus: boolean }
 export type Klass = 'free' | 'servant' | 'criminal' | 'convert';
 export type Job = { t: 'idle' } | { t: 'field'; i: number; good: Good } | { t: 'b'; b: BuildingId } | { t: 'unit' };

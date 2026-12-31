@@ -17,18 +17,20 @@ const LETTER: Record<string, Terrain> = { '~': 'ocean', t: 'tundra', d: 'desert'
 const WOODS: Partial<Record<Terrain, number>> = { plains: 0.55, grass: 0.62, prairie: 0.12, savanna: 0.5 };
 const dist = (a: readonly number[], b: readonly number[]) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
+/** Pas przy brzegu mapy: stąd statki płyną do Europy. */
+const rim = (x: number, y: number) => x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2;
 const letter = (region: RegionId, x: number, y: number) => REGION[region].map[y]?.[x] ?? '~';
 const LAND: Partial<Record<RegionId, [number, number][]>> = {};
 /** Pola, na których można założyć pierwszy port: wybrzeże z drogą na ocean i miejscem na trzy osady w okolicy. */
 export function landings(region: RegionId): [number, number][] {
   const known = LAND[region]; if (known) return known;
   const n = MAP_W * MAP_H, wet = (x: number, y: number) => letter(region, x, y) === '~', flood = (seeds: number[], ok: (x: number, y: number) => boolean, id: Int16Array, v: number) => { const q = [...seeds]; q.forEach((i) => (id[i] = v)); for (let h = 0; h < q.length; h++) { const x = q[h] % MAP_W, y = (q[h] - x) / MAP_W; for (const [dx, dy] of RING) { const a = x + dx, b = y + dy; if (inside(a, b) && !id[at(a, b)] && ok(a, b)) { id[at(a, b)] = v; q.push(at(a, b)); } } } };
-  const ocean = new Int16Array(n), isle = new Int16Array(n), edge: number[] = []; for (let y = 0; y < MAP_H; y++) for (const x of [0, 1, MAP_W - 2, MAP_W - 1]) if (wet(x, y)) edge.push(at(x, y)); flood(edge, wet, ocean, 1);
+  const ocean = new Int16Array(n), isle = new Int16Array(n), edge: number[] = []; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (rim(x, y) && wet(x, y)) edge.push(at(x, y)); flood(edge, wet, ocean, 1);
   let c = 0; const dry = (x: number, y: number) => !wet(x, y); for (let i = 0; i < n; i++) if (!isle[i] && dry(i % MAP_W, Math.floor(i / MAP_W))) flood([i], dry, isle, ++c);
   const out: [number, number][] = [];
   for (let y = 1; y < MAP_H - 1; y++) for (let x = 3; x < MAP_W - 3; x++) {
     if (wet(x, y) || letter(region, x, y) === 'M') continue; const sea = RING.filter(([dx, dy]) => wet(x + dx, y + dy)).length; if (sea < 1 || sea > 5 || !RING.some(([dx, dy]) => ocean[at(x + dx, y + dy)])) continue;
-    const got: [number, number][] = []; let room = 0; for (let b = y - 6; b <= y + 6; b++) for (let a = x - 6; a <= x + 6; a++) if (inside(a, b) && dist([a, b], [x, y]) >= 3 && isle[at(a, b)] === isle[at(x, y)]) { room++; if (got.every((q) => dist(q, [a, b]) >= 3)) got.push([a, b]); }
+    const got: [number, number][] = []; let room = 0; for (let b = y - 9; b <= y + 9; b++) for (let a = x - 9; a <= x + 9; a++) if (inside(a, b) && dist([a, b], [x, y]) >= 3 && isle[at(a, b)] === isle[at(x, y)]) { room++; if (got.every((q) => dist(q, [a, b]) >= 3)) got.push([a, b]); }
     if (room >= 12 && got.length >= 3) out.push([x, y]);
   }
   return (LAND[region] = out);
@@ -38,7 +40,7 @@ export const landingNear = (region: RegionId, x: number, y: number) => landings(
 export function makeMap(seed: number, region: RegionId, port: [number, number]): { tiles: Tile[]; port: [number, number]; villages: Village[] } {
   const r = mulberry(seed), tiles: Tile[] = [], { near: NEAR, far: FAR } = REGION[region], mild = REGION[region].lat(port[1]);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
-    const l = letter(region, x, y), lane = l === '~' && (x < 2 || x >= MAP_W - 2), t = lane ? 'lane' : LETTER[l], sea = lane || t === 'ocean', a = r(), b = r(), c = r();
+    const l = letter(region, x, y), lane = l === '~' && rim(x, y), t = lane ? 'lane' : LETTER[l], sea = lane || t === 'ocean', a = r(), b = r(), c = r();
     tiles.push({ t, forest: !sea && a < (l === 'j' ? 0.92 : region === 'africa' && t === 'savanna' ? 0.25 : WOODS[t] ?? 0), seen: lane, plow: false, road: false, rumor: !sea && b < 0.05, bonus: !sea && c < 0.12 });
   }
   Object.assign(tiles[at(...port)], { t: 'plains', forest: false, rumor: false, road: true });
@@ -48,9 +50,11 @@ export function makeMap(seed: number, region: RegionId, port: [number, number]):
   const villages: Village[] = [];
   const settle = (x: number, y: number, d: VillageDef) => { Object.assign(tiles[at(x, y)], { t: isSea(tiles[at(x, y)]) ? 'plains' : tiles[at(x, y)].t, forest: false, rumor: false }); villages.push({ id: villages.length, name: d[0], tribe: d[1], x, y, wants: d[2], gives: d[3], teaches: d[4], mood: 60, met: false, taught: false, capital: d[5] }); };
   // Osady przy porcie: dojście lądem, 3-6 pól, z odstępem.
-  const spots: [number, number][] = []; for (let y = port[1] - 6; y <= port[1] + 6; y++) for (let x = port[0] - 6; x <= port[0] + 6; x++) if (inside(x, y) && dist([x, y], port) >= 3 && !isSea(tiles[at(x, y)]) && findPath(tiles, port, [x, y], false, () => 1)) spots.push([x, y]);
-  for (const d of NEAR) { const free = spots.filter((s) => villages.every((v) => dist(s, [v.x, v.y]) >= 3)).sort((a, b) => dist(a, port) - dist(b, port)); const s = free[Math.floor(r() * Math.min(free.length, 12))] ?? spots.find((q) => villages.every((v) => v.x !== q[0] || v.y !== q[1]))!; settle(s[0], s[1], d); }
-  for (const [ax, ay, d] of FAR) { let s: [number, number] | null = null, q = 99; for (let y = ay - 3; y <= ay + 3; y++) for (let x = ax - 3; x <= ax + 3; x++) if (inside(x, y) && !isSea(tiles[at(x, y)]) && dist([x, y], port) > 3 && villages.every((v) => dist([x, y], [v.x, v.y]) > 2)) { const e = Math.hypot(x - ax, y - ay) + r() * 2; if (e < q) { q = e; s = [x, y]; } } if (s) settle(s[0], s[1], d); }
+  // jedno przejście wszerz zamiast szukania drogi do każdego pola z osobna
+  const reach = new Set<number>([at(...port)]), queue: [number, number][] = [port]; for (let h = 0; h < queue.length; h++) for (const [dx, dy] of RING) { const x = queue[h][0] + dx, y = queue[h][1] + dy; if (inside(x, y) && dist([x, y], port) <= 12 && !reach.has(at(x, y)) && !isSea(tiles[at(x, y)])) { reach.add(at(x, y)); queue.push([x, y]); } }
+  const spots = queue.filter((q) => dist(q, port) >= 4 && dist(q, port) <= 9);
+  for (const d of NEAR) { const free = spots.filter((s) => villages.every((v) => dist(s, [v.x, v.y]) >= 4)).sort((a, b) => dist(a, port) - dist(b, port)); const s = free[Math.floor(r() * Math.min(free.length, 12))] ?? spots.find((q) => villages.every((v) => v.x !== q[0] || v.y !== q[1]))!; settle(s[0], s[1], d); }
+  for (const [ax, ay, d] of FAR) { let s: [number, number] | null = null, q = 99; for (let y = ay - 5; y <= ay + 5; y++) for (let x = ax - 5; x <= ax + 5; x++) if (inside(x, y) && !isSea(tiles[at(x, y)]) && dist([x, y], port) > 5 && villages.every((v) => dist([x, y], [v.x, v.y]) > 2)) { const e = Math.hypot(x - ax, y - ay) + r() * 2; if (e < q) { q = e; s = [x, y]; } } if (s) settle(s[0], s[1], d); }
   return { tiles, port, villages };
 }
 
