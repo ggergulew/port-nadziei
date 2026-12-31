@@ -3,7 +3,7 @@ import type { RegionId } from './regions';
 export type Level = 0 | 1 | 2;
 export const SAVE_VERSION = 3;
 export const MAP_W = 128, MAP_H = 100;
-export interface Tile { t: Terrain; forest: boolean; seen: boolean; plow: boolean; road: boolean; rumor: boolean; bonus: boolean }
+export interface Tile { /** Chata drwala, chata rybaka albo kopalnia; zapisywana osobno, poza spakowanymi polami. */ hut?: boolean; t: Terrain; forest: boolean; seen: boolean; plow: boolean; road: boolean; rumor: boolean; bonus: boolean }
 export type Klass = 'free' | 'servant' | 'criminal' | 'convert';
 export type Job = { t: 'idle' } | { t: 'field'; i: number; good: Good } | { t: 'b'; b: BuildingId } | { t: 'unit' };
 export interface Person { id: number; name: string; klass: Klass; skill: Skill | null; job: Job; role: Role; x: number; y: number; dest: [number, number] | null; mp: number; work: number; study: number; /** Kolonia, do której należy. */ col: number }
