@@ -20,6 +20,8 @@ export interface RivalTown { name: string; x: number; y: number; size: number; /
 export interface Rival { nation: Nation; war: boolean; towns: RivalTown[] }
 /** Obcy oddział na mapie; side to numer mocarstwa. */
 export interface Other { side: number; x: number; y: number }
+/** Wysłany z osady v; going = idzie do kolonii. */
+export interface Brave { v: number; x: number; y: number; going: boolean }
 export interface TaxDemand { rate: number; good: Good }
 /** Stan jednej kolonii. Kolonia, w której jest gubernator, ma swoje pola także wprost w Game (patrz rules.use). */
 export interface Colony { id: number; name: string; port: [number, number]; goods: Record<Good, number>; hammers: number; build: BuildingId | null; levels: Record<BuildingId, number>; artillery: number; export: Record<Good, boolean> }
@@ -32,7 +34,7 @@ export interface Game {
   artillery: number; price: Record<Good, number>; vol: Record<Good, number>; tax: number; localTax: 0 | 1 | 2; boycott: Good[]; demand: TaxDemand | null; nextTax: number;
   export: Record<Good, boolean>; crosses: number; immigrants: number; docks: Recruit[]; pool: Recruit[];
   bells: number; sol: number; solPts: number; fathers: FatherId[]; offer: FatherId[];
-  rivals: Rival[]; others: Other[];
+  rivals: Rival[]; others: Other[]; braves: Brave[];
   deal: Deal | null; nextEnvoy: number; raid: Raid | null; nextRaid: number;
   war: { waves: number; next: number; lost: number } | null; over: 'won' | 'lost' | 'retired' | null;
   log: { y: number; s: string }[]; stats: { traded: number; deals: number; battles: number; explored: number; moved: number; manifests: number; built: number };

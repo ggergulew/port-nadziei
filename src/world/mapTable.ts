@@ -9,7 +9,7 @@ import { B, MAT, swap } from '../gfx/build';
 import { add, addBlocker, remove, type Drag, type Interactable, type Pointer } from '../input';
 import { play } from '../audio';
 import { Paper } from '../ui/paper';
-import { foeGeo, pawnGeo, shipGeo, wagonGeo } from './pawns';
+import { braveGeo, foeGeo, pawnGeo, shipGeo, wagonGeo } from './pawns';
 import { PEACE_PRICE, rivalTownAt } from '../core/rivals';
 
 /** Na stole leży wycinek kontynentu VW x VH pól; ox, oy to jego lewy górny róg. */
@@ -18,7 +18,7 @@ const X = (x: number) => (x - ox - (VW - 1) / 2) * T, Z = (y: number) => (y - oy
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const view = () => ({ x: ox, y: oy, w: VW, h: VH });
 const COL: Record<string, string> = { plains: '#b7b04c', grass: '#6fa83f', prairie: '#c9bb58', savanna: '#97b13f', marsh: '#6d8a5a', hills: '#a58a4a', mountains: '#8d857b', tundra: '#c3cbb8', desert: '#dcc07c' };
-type Kind = 'unit' | 'ship' | 'wagon' | 'foe';
+type Kind = 'unit' | 'ship' | 'wagon' | 'foe' | 'brave';
 interface Tok { kind: Kind; id: number; mesh: Mesh; it: Interactable }
 const v = new Vector3(), plane = new Plane(), n = new Vector3();
 
@@ -55,7 +55,7 @@ export class MapTable {
   }
   private preview(path: [number, number][] | null) { let i = 0; if (path) for (const [x, y] of path.filter((q) => shown(...q)).slice(0, 160)) { this.o.position.set(X(x), 0.045, Z(y)); this.o.scale.setScalar(x === path[path.length - 1][0] && y === path[path.length - 1][1] ? 1.7 : 1); this.o.updateMatrix(); this.dots.setMatrixAt(i++, this.o.matrix); } this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true; }
   private grab(k: Tok, p0: Pointer): Drag | void {
-    if (k.kind === 'foe') return; const g = app.g, sea = k.kind === 'ship', src: { x: number; y: number } | undefined = k.kind === 'unit' ? g.people.find((q) => q.id === k.id) : k.kind === 'ship' ? g.ships.find((q) => q.id === k.id) : g.wagons.find((q) => q.id === k.id); if (!src) return; this.held = this.sel = k; this.edge = 0; this.label(); play('pick'); p0.pulse(0.4, 25); let cur: [number, number] | null = null, ok = false;
+    if (k.kind === 'foe' || k.kind === 'brave') return; const g = app.g, sea = k.kind === 'ship', src: { x: number; y: number } | undefined = k.kind === 'unit' ? g.people.find((q) => q.id === k.id) : k.kind === 'ship' ? g.ships.find((q) => q.id === k.id) : g.wagons.find((q) => q.id === k.id); if (!src) return; this.held = this.sel = k; this.edge = 0; this.label(); play('pick'); p0.pulse(0.4, 25); let cur: [number, number] | null = null, ok = false;
     return {
       move: (p) => { const t = this.tileAt(p); if (!t) { this.mark.visible = false; return; } const hx = v.x - this.root.position.x, hz = v.z - this.root.position.z, ex = t[0] === ox ? -1 : t[0] === ox + VW - 1 ? 1 : 0, ey = t[1] === oy ? -1 : t[1] === oy + VH - 1 ? 1 : 0;
         // przy brzegu stołu mapa podjeżdża sama
@@ -81,6 +81,7 @@ export class MapTable {
     const want = new Map<string, { kind: Kind; id: number; x: number; y: number; geo: BufferGeometry; ry: number; far?: boolean }>();
     for (const p of g.people) if (p.job.t === 'unit') want.set('u' + p.id, { kind: 'unit', id: p.id, x: p.x, y: p.y, geo: pawnGeo(p), ry: 0 });
     g.others.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('f' + i, { kind: 'foe', id: i, x: o.x, y: o.y, geo: foeGeo(NATION[g.rivals[o.side].nation].colors), ry: 0 }); });
+    g.braves.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('n' + i, { kind: 'brave', id: i, x: o.x, y: o.y, geo: braveGeo(), ry: 0 }); });
     for (const w of g.wagons) want.set('w' + w.id, { kind: 'wagon', id: w.id, x: w.x, y: w.y, geo: wagonGeo(), ry: 0.6 });
     for (const s of g.ships) { const far = s.where === 'toEurope' || s.where === 'fromEurope'; const d = s.where === 'port' ? RING.find(([dx, dy]) => inside(s.x + dx, s.y + dy) && isSea(g.tiles[at(s.x + dx, s.y + dy)])) ?? [1, 0] : [0, 0], x = far ? ox + VW + 0.22 : s.x + d[0] * 0.8, y = far ? oy + (g.ships.indexOf(s) % 5) * 1.35 : s.y + d[1] * 0.8; want.set('s' + s.id, { kind: 'ship', id: s.id, x, y, far, geo: shipGeo(s.type, NATION[g.nation].colors), ry: far && s.where === 'fromEurope' ? -Math.PI / 2 : Math.PI / 2 }); }
     for (const [k, t] of this.toks) if (!want.has(k)) { this.root.remove(t.mesh); remove(t.it); this.toks.delete(k); }
@@ -93,6 +94,7 @@ export class MapTable {
   }
   private tip(t: Tok): string | null {
     const g = app.g; if (t.kind === 'foe') { const o = g.others[t.id]; return o ? `Wojsko (${NATION[g.rivals[o.side].nation].name}) maszeruje na twoją kolonię` : null; }
+    if (t.kind === 'brave') { const o = g.braves[t.id]; if (!o) return null; const q = g.villages[o.v]; return `${q.tribe} z osady ${q.name}${o.going ? ': idzie do twojej kolonii' : ''}. Nastawienie: ${q.mood >= 60 ? 'przyjazne' : q.mood < 25 ? 'wrogie' : 'ostrożne'}`; }
     if (t.kind === 'ship') { const s = g.ships.find((q) => q.id === t.id); if (!s) return null; return `${SHIP[s.type].name} „${s.name}”: ${s.where === 'toEurope' ? 'płynie do Europy' : s.where === 'fromEurope' ? 'wraca z Europy' : s.arrived ? 'czeka na podpis manifestu' : `ruch ${s.mp}, ładunek ${R.bagSum(s.cargo)}/${SHIP[s.type].hold}${s.people.length ? `, na pokładzie: ${s.people.length}` : ''}`}`; }
     if (t.kind === 'wagon') { const w = g.wagons.find((q) => q.id === t.id); if (!w) return null; return R.bagSum(w.cargo) ? `Wóz kupiecki: ładunek ${R.bagSum(w.cargo)}` : 'Wóz: postaw na osadzie, by handlować, albo na kolonii, by zawieźć zapasy'; }
     const p = g.people.find((q) => q.id === t.id); if (!p) return null; return `${ROLE[p.role].name} ${p.name}${p.skill ? ' (' + R.personTitle(p) + ')' : ''}: ruch ${Math.max(0, Math.ceil(p.mp))}${p.dest ? ', w drodze' : ''}`;
