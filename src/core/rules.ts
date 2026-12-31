@@ -635,7 +635,7 @@ export interface Goal { text: string; /** Jak to zrobić, krok po kroku. */ how:
 export const GOALS: Goal[] = [
   { text: 'Daj pracę wolnemu osadnikowi', how: 'Na stole kolonii złap ludzika i przeciągnij na pole lub do warsztatu. Zacznij od żywności i drewna.', where: 'colony', done: (g) => g.stats.moved > 0 },
   { text: 'Odkryj nieznany ląd', how: 'Na stole mapy złap zwiadowcę i przeciągnij go w jasne pola. Ruiny dają złoto.', where: 'map', done: (g) => g.stats.explored > 0 },
-  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar i podpisz manifest piórem. Po roku statek czeka w porcie w Europie: popłyń tam i sprzedaj.', where: 'pier', done: (g) => g.stats.manifests > 0 },
+  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar i naciśnij „Wyślij do Europy”. Po roku statek czeka w porcie w Europie: popłyń tam i sprzedaj.', where: 'pier', done: (g) => g.stats.manifests > 0 },
   { text: 'Zakończ rok', how: 'Uderz w dzwonek przy stole mapy. Wtedy ludzie zbierają plony, a statki płyną do Europy i dalej.', where: 'map', done: (g) => g.turn > 1 },
   { text: 'Dobij targu z wysłannikiem', how: 'Co kilka lat do namiotu przychodzi wysłannik osady. Targuj się lub przyjmij ofertę.', where: 'tent', done: (g) => g.stats.deals > 0 },
   { text: 'Odeprzyj pierwszy najazd', how: 'Gdy wróg wpłynie do zatoki: proch, kula, stempel, potem celuj i przyłóż lont.', where: 'fort', done: (g) => g.stats.battles > 0 },
