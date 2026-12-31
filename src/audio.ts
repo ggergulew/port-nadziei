@@ -1,3 +1,4 @@
+import { notes, pitch, SONGS, type Song } from './songs';
 /** Dźwięki i muzyka wytworzone kodem: wszystko trafia do buforów, bez plików i licencji. */
 let ctx: AudioContext | null = null, master: GainNode, musicGain: GainNode; const bufs: Record<string, AudioBuffer> = {};
 export const volume = { music: 0.5, on: true };
@@ -27,14 +28,25 @@ const DEF: Record<string, [number, Fn]> = {
 function render(dur: number, f: Fn): AudioBuffer { const c = ctx!, b = c.createBuffer(1, Math.ceil(dur * c.sampleRate), c.sampleRate), d = b.getChannelData(0); lp = 0; for (let i = 0; i < d.length; i++) d[i] = f(i / c.sampleRate, i) * Math.min(1, (d.length - i) / 200); return b; }
 /** Fale: szum z powolnym oddechem, zapętlony bez szwu. */
 function waves(): AudioBuffer { const T = 12, c = ctx!, b = render(T, (t) => low(noise(), 0.05) * (0.9 + 0.7 * Math.sin(TAU * t / 6) + 0.3 * Math.sin(TAU * t / 4)) * 0.6), d = b.getChannelData(0), n = Math.floor(c.sampleRate * 0.4); for (let i = 0; i < n; i++) { const k = i / n; d[i] = d[i] * k + d[d.length - n + i] * (1 - k); } return b; }
-/** Własna melodia ludowa w D-dur, 6/8, struna szarpana (Karplus-Strong). */
+/** Struna szarpana (Karplus-Strong) dopisana do bufora. */
+function pluck(out: Float32Array, sr: number, f: number, at: number, dur: number, g: number, bright: number) { const n = Math.round(sr / f), line = new Float32Array(n); let y = 0; for (let i = 0; i < n; i++) { y += (noise() - y) * bright; line[i] = y; } const st = Math.floor(at * sr); for (let i = 0; i < dur * sr && st + i < out.length; i++) { const k = i % n, v = line[k]; line[k] = (v + line[(k + 1) % n]) * 0.4985; out[st + i] += v * g * Math.min(1, (dur * sr - i) / 800); } }
+/** Piszczałka albo skrzypce: kilka harmonicznych z wibrato. */
+function blow(out: Float32Array, sr: number, f: number, at: number, dur: number, g: number, parts: number[]) { const st = Math.floor(at * sr), n = Math.floor(dur * sr); let p = 0; for (let i = 0; i < n && st + i < out.length; i++) { const t = i / sr; p += (TAU * f * (1 + 0.006 * Math.sin(TAU * 5.5 * t) * Math.min(1, t / 0.25))) / sr; let y = 0; for (let h = 0; h < parts.length; h++) y += parts[h] * Math.sin(p * (h + 1)); out[st + i] += y * g * Math.min(1, t / 0.035, (dur - t) / 0.06); } }
+function song(s: Song): AudioBuffer {
+  const sr = 22050, list = notes(s), total = list.reduce((a, q) => a + q[1], 0), out = new Float32Array(Math.ceil((total * s.beat + 2) * sr));
+  let t = 0; for (const [n, d] of list) { if (n !== '-') { const f = pitch(n), at = t * s.beat, len = d * s.beat; if (s.lead === 'lute') pluck(out, sr, f, at, len + 0.8, 0.5, 0.75); else blow(out, sr, f, at, len * 0.95, 0.16, s.lead === 'flute' ? [1, 0.25, 0.08] : [1, 0.5, 0.33, 0.2, 0.12]); } t += d; }
+  s.chords.split(' ').forEach((c, i) => { const r = pitch(c[0] + (c[1] === 'b' ? 'b' : '') + '2'), third = c.endsWith('m') ? 1.189 : 1.26, at = (s.skip + i * s.bar) * s.beat, step = (s.bar === 6 ? 3 : 1) * s.beat;
+    pluck(out, sr, r, at, 1.4, 0.4, 0.4); if (s.bar === 6) pluck(out, sr, r * 1.5, at + step, 1.2, 0.3, 0.4); else for (let k = 1; k < s.bar; k++) { pluck(out, sr, r * 2 * third, at + k * step, 0.6, 0.12, 0.5); pluck(out, sr, r * 3, at + k * step, 0.6, 0.11, 0.5); } });
+  if (s.drum) for (let k = 0; k < total * 2; k++) { if (k % 8 !== 0 && k % 8 !== 3 && k % 8 < 4) continue; const st = Math.floor(k * s.beat * 0.5 * sr), g = k % 8 ? 0.09 : 0.22; for (let i = 0; i < sr * 0.09 && st + i < out.length; i++) out[st + i] += noise() * g * Math.exp(-i / (sr * 0.018)); }
+  const b = ctx!.createBuffer(1, out.length, sr); b.copyToChannel(out, 0); return b;
+}
+/** Własna melodia ludowa w D-dur, 6/8, struna szarpana. */
 function tune(): AudioBuffer {
   const c = ctx!, sr = 22050, beat = 0.21, A = 'D4 F4 A4 B4 A4 F4 G4 E4 G4 F4 D4 - A4 B4 D5 E5 D5 B4 A4 F4 E4 D4 - -', Bp = 'F5 E5 D5 B4 A4 B4 D5 B4 A4 F4 A4 - G4 B4 A4 F4 E4 D4 E4 F4 G4 E4 - -', C = 'B4 - D5 B4 A4 F4 G4 - B4 A4 F4 D4 E4 F4 G4 A4 F4 E4 D4 - A3 D4 - -';
   const lead = [A, A, Bp, A, C, Bp, A].join(' ').split(' '), roots: Record<string, number> = { D: 146.83, G: 98, A: 110, B: 123.47 }, prog = ['D', 'G', 'D', 'A', 'D', 'G', 'A', 'D'];
   const semi: Record<string, number> = { C: 1, D: 2, E: 4, F: 6, G: 7, A: 9, B: 11 }, L = lead.length * beat + 1.5, out = new Float32Array(Math.ceil(L * sr));
-  const pluck = (f: number, at: number, dur: number, g: number, bright: number) => { const n = Math.round(sr / f), line = new Float32Array(n); let y = 0; for (let i = 0; i < n; i++) { y += (noise() - y) * bright; line[i] = y; } const st = Math.floor(at * sr); for (let i = 0; i < dur * sr && st + i < out.length; i++) { const k = i % n, v = line[k]; line[k] = (v + line[(k + 1) % n]) * 0.4985; out[st + i] += v * g * Math.min(1, (dur * sr - i) / 800); } };
-  lead.forEach((nt, i) => { if (nt === '-') return; const f = 440 * 2 ** ((semi[nt[0]] - 9) / 12 + +nt[1] - 4); pluck(f, i * beat, 1.1, 0.5, 0.75); });
-  for (let i = 0; i < lead.length; i += 3) { const r = roots[prog[Math.floor(i / 6) % 8]]; pluck(i % 6 ? r * 1.5 : r, i * beat, 1.3, 0.42, 0.4); pluck(r * 2, (i + 1) * beat, 0.7, 0.16, 0.5); pluck(r * 3, (i + 2) * beat, 0.7, 0.14, 0.5); }
+  lead.forEach((nt, i) => { if (nt === '-') return; const f = 440 * 2 ** ((semi[nt[0]] - 9) / 12 + +nt[1] - 4); pluck(out, sr, f, i * beat, 1.1, 0.5, 0.75); });
+  for (let i = 0; i < lead.length; i += 3) { const r = roots[prog[Math.floor(i / 6) % 8]]; pluck(out, sr, i % 6 ? r * 1.5 : r, i * beat, 1.3, 0.42, 0.4); pluck(out, sr, r * 2, (i + 1) * beat, 0.7, 0.16, 0.5); pluck(out, sr, r * 3, (i + 2) * beat, 0.7, 0.14, 0.5); }
   const b = c.createBuffer(1, out.length, sr); b.copyToChannel(out, 0); return b;
 }
 export function startAudio() {
@@ -42,8 +54,11 @@ export function startAudio() {
   try { ctx = new AudioContext(); } catch { return; }
   master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination); musicGain = ctx.createGain(); musicGain.gain.value = volume.music * 0.35; musicGain.connect(master);
   const keys = Object.keys(DEF); let i = 0; // po kawałku, żeby nie szarpnąć obrazem
-  const next = () => { if (i < keys.length) { const k = keys[i++]; bufs[k] = render(...DEF[k]); setTimeout(next, 8); } else if (i++ === keys.length) { loop(waves(), master, 0.28); setTimeout(next, 30); } else loop(tune(), musicGain, 1); }; next();
+  const next = () => { if (i < keys.length) { const k = keys[i++]; bufs[k] = render(...DEF[k]); setTimeout(next, 8); } else if (i++ === keys.length) { loop(waves(), master, 0.28); setTimeout(next, 30); } else if (tracks.length <= SONGS.length) { tracks.push(tracks.length ? song(SONGS[tracks.length - 1]) : tune()); if (tracks.length === 1) jukebox(0); setTimeout(next, 250); } }; next();
 }
+const tracks: AudioBuffer[] = [];
+/** Utwory po kolei, w kółko. */
+function jukebox(i: number) { const n = ctx!.createBufferSource(); n.buffer = tracks[i]; n.connect(musicGain); n.onended = () => jukebox((i + 1) % tracks.length); n.start(); }
 function loop(b: AudioBuffer, to: AudioNode, g: number) { const n = ctx!.createBufferSource(), a = ctx!.createGain(); n.buffer = b; n.loop = true; a.gain.value = g; n.connect(a).connect(to); n.start(); }
 export function play(k: string, gain = 1, rate = 1) { if (!ctx || !bufs[k] || !volume.on) return; const n = ctx.createBufferSource(), a = ctx.createGain(); n.buffer = bufs[k]; n.playbackRate.value = rate; a.gain.value = gain; n.connect(a).connect(master); n.start(); }
 export function setMusic(v: number) { volume.music = v; if (musicGain) musicGain.gain.value = v * 0.35; }

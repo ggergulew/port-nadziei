@@ -1,3 +1,4 @@
+import { notes, pitch, SONGS } from '../src/songs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
@@ -122,3 +123,10 @@ test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od
 });
 
 test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portugal'), es = R.newGame(1, 'spain'); assert.ok(pt.ships[0].mp > es.ships[0].mp); });
+
+test('muzyka: nuty są poprawne, a takty zgadzają się z akordami', () => {
+  for (const s of SONGS) {
+    const l = notes(s); for (const [n, d] of l) { assert.ok(n === '-' || Number.isFinite(pitch(n)), n); assert.ok(d > 0); }
+    assert.equal(l.reduce((a, q) => a + q[1], 0), s.skip + s.chords.split(' ').length * s.bar);
+  }
+});
