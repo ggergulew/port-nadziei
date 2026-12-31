@@ -23,4 +23,9 @@ export const shipGeo = (t: ShipType | 'pirates' | 'royal', cols: readonly string
   for (const z of t === 'caravel' ? [0.006] : [0.024, -0.016]) { b.cyl(0.0018, 0.0022, 0.09, 0, 0.068, z, '#4a3220', { n: 5 }); b.box(0.046, 0.028, 0.003, 0, 0.056, z + 0.004, sail, { rx: -0.12 }); b.box(0.036, 0.022, 0.003, 0, 0.086, z + 0.004, sail, { rx: -0.12 }); }
   const z = t === 'caravel' ? 0.006 : -0.016; b.box(0.022, 0.012, 0.0015, 0.012, 0.118, z, bad ? '#111' : cols[0], { jit: 0 }); b.box(0.022, 0.004, 0.002, 0.012, 0.118, z, bad ? '#111' : cols[1], { jit: 0 }); if (bad) { b.icon('skull', 0.02, 0, 0.06, z + 0.0075); b.icon('skull', 0.02, 0, 0.06, z - 0.0005, { ry: Math.PI }); } b.pop();
 });
+/** Obcy żołnierz w barwach swojego państwa. */
+export const foeGeo = (cols: readonly string[]) => get('f' + cols[0] + cols[1], (b) => {
+  b.cyl(0.03, 0.033, 0.012, 0, 0.006, 0, '#2a2624', { n: 12, jit: 0 }); b.lathe([[0.022, 0], [0.018, 0.02], [0.014, 0.036], [0.017, 0.048], [0.006, 0.055]], 0, 0.012, 0, cols[0], { n: 9 }); b.ball(0.0125, 0, 0.077, 0, '#e2b48a', { jit: 0 }); b.cyl(0.004, 0.018, 0.012, 0, 0.09, 0, '#22180f', { n: 3 });
+  b.box(0.003, 0.13, 0.003, 0.024, 0.07, 0, '#5a3a20'); b.box(0.035, 0.022, 0.002, 0.043, 0.124, 0, cols[1], { jit: 0 }); b.box(0.035, 0.008, 0.003, 0.043, 0.124, 0, cols[2], { jit: 0 });
+});
 export const roleTip = (p: Person) => ROLE[p.role].name;

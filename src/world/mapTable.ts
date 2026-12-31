@@ -9,7 +9,8 @@ import { B, MAT, swap } from '../gfx/build';
 import { add, addBlocker, remove, type Drag, type Interactable, type Pointer } from '../input';
 import { play } from '../audio';
 import { Paper } from '../ui/paper';
-import { pawnGeo, shipGeo, wagonGeo } from './pawns';
+import { foeGeo, pawnGeo, shipGeo, wagonGeo } from './pawns';
+import { PEACE_PRICE, rivalTownAt } from '../core/rivals';
 
 /** Na stole leży wycinek kontynentu VW x VH pól; ox, oy to jego lewy górny róg. */
 const T = 0.125, VW = 18, VH = 12; let ox = 0, oy = 0;
@@ -17,7 +18,7 @@ const X = (x: number) => (x - ox - (VW - 1) / 2) * T, Z = (y: number) => (y - oy
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const view = () => ({ x: ox, y: oy, w: VW, h: VH });
 const COL: Record<string, string> = { plains: '#b7b04c', grass: '#6fa83f', prairie: '#c9bb58', savanna: '#97b13f', marsh: '#6d8a5a', hills: '#a58a4a', mountains: '#8d857b', tundra: '#c3cbb8', desert: '#dcc07c' };
-type Kind = 'unit' | 'ship' | 'wagon';
+type Kind = 'unit' | 'ship' | 'wagon' | 'foe';
 interface Tok { kind: Kind; id: number; mesh: Mesh; it: Interactable }
 const v = new Vector3(), plane = new Plane(), n = new Vector3();
 
@@ -49,12 +50,12 @@ export class MapTable {
   private tileAt(p: Pointer): [number, number] | null { this.root.updateMatrixWorld(true); plane.setFromNormalAndCoplanarPoint(n.set(0, 1, 0), v.set(0, this.root.position.y + 0.03, 0)); if (p.near) v.copy(p.hand); else if (!p.ray.ray.intersectPlane(plane, v)) return null; const [x, y] = this.tileOf(v); return shown(x, y) ? [x, y] : null; }
   private tileTip(h: Intersection): string | null {
     if (!app.playing) return null; const k = this.close(h.point); if (k) return this.tip(k); const [x, y] = this.tileOf(h.point); if (!inside(x, y)) return null; const g = app.g, t = g.tiles[at(x, y)]; if (!t.seen) return isSea(t) ? 'Nieznane wody' : 'Ziemia nieznana';
-    const vi = g.villages.find((q) => q.x === x && q.y === y); if (vi) return `${vi.name} (${vi.tribe}): chce ${vi.wants.map((k) => GOOD[k].name.toLowerCase()).join(', ')}`; const c = R.colAt(g, x, y); if (c) return c.id === g.cur ? `${c.name}: jesteś tutaj` : `${c.name}: ${R.folk(g, c.id).length} ludzi. Kliknij, by tam pojechać`;
+    const vi = g.villages.find((q) => q.x === x && q.y === y); if (vi) return `${vi.name} (${vi.tribe}): chce ${vi.wants.map((k) => GOOD[k].name.toLowerCase()).join(', ')}`; const fc = rivalTownAt(g, x, y); if (fc) return `${fc.t.name} (${NATION[fc.r.nation].name}), siła ${fc.t.size}: ${fc.r.war ? `wojna. Wyślij tam osadnika, by kupić pokój za ${PEACE_PRICE}` : 'pokój. Żołnierz może zaatakować'}`; const c = R.colAt(g, x, y); if (c) return c.id === g.cur ? `${c.name}: jesteś tutaj` : `${c.name}: ${R.folk(g, c.id).length} ludzi. Kliknij, by tam pojechać`;
     return (t.forest ? TERRAIN[t.t].forestName! : TERRAIN[t.t].name) + (t.rumor ? ': pogłoski o ruinach' : t.bonus && !isSea(t) ? ': żyzne miejsce' : '') + (t.plow ? ', zaorane' : '') + (t.road ? ', droga' : '');
   }
   private preview(path: [number, number][] | null) { let i = 0; if (path) for (const [x, y] of path.filter((q) => shown(...q)).slice(0, 160)) { this.o.position.set(X(x), 0.045, Z(y)); this.o.scale.setScalar(x === path[path.length - 1][0] && y === path[path.length - 1][1] ? 1.7 : 1); this.o.updateMatrix(); this.dots.setMatrixAt(i++, this.o.matrix); } this.dots.count = i; this.dots.instanceMatrix.needsUpdate = true; }
   private grab(k: Tok, p0: Pointer): Drag | void {
-    const g = app.g, sea = k.kind === 'ship', src: { x: number; y: number } | undefined = k.kind === 'unit' ? g.people.find((q) => q.id === k.id) : k.kind === 'ship' ? g.ships.find((q) => q.id === k.id) : g.wagons.find((q) => q.id === k.id); if (!src) return; this.held = this.sel = k; this.edge = 0; this.label(); play('pick'); p0.pulse(0.4, 25); let cur: [number, number] | null = null, ok = false;
+    if (k.kind === 'foe') return; const g = app.g, sea = k.kind === 'ship', src: { x: number; y: number } | undefined = k.kind === 'unit' ? g.people.find((q) => q.id === k.id) : k.kind === 'ship' ? g.ships.find((q) => q.id === k.id) : g.wagons.find((q) => q.id === k.id); if (!src) return; this.held = this.sel = k; this.edge = 0; this.label(); play('pick'); p0.pulse(0.4, 25); let cur: [number, number] | null = null, ok = false;
     return {
       move: (p) => { const t = this.tileAt(p); if (!t) { this.mark.visible = false; return; } const hx = v.x - this.root.position.x, hz = v.z - this.root.position.z, ex = t[0] === ox ? -1 : t[0] === ox + VW - 1 ? 1 : 0, ey = t[1] === oy ? -1 : t[1] === oy + VH - 1 ? 1 : 0;
         // przy brzegu stołu mapa podjeżdża sama
@@ -76,9 +77,10 @@ export class MapTable {
   }
   refresh() {
     const g = app.g; if (!g) return; if (g.cur !== this.cur) { this.cur = g.cur; if (!this.held) this.center(...g.port); }
-    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join(); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
+    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join() + g.rivals.map((r) => r.towns.map((t) => `${t.x}.${t.y}.${t.size}`).join()).join(';'); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
     const want = new Map<string, { kind: Kind; id: number; x: number; y: number; geo: BufferGeometry; ry: number; far?: boolean }>();
     for (const p of g.people) if (p.job.t === 'unit') want.set('u' + p.id, { kind: 'unit', id: p.id, x: p.x, y: p.y, geo: pawnGeo(p), ry: 0 });
+    g.others.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('f' + i, { kind: 'foe', id: i, x: o.x, y: o.y, geo: foeGeo(NATION[g.rivals[o.side].nation].colors), ry: 0 }); });
     for (const w of g.wagons) want.set('w' + w.id, { kind: 'wagon', id: w.id, x: w.x, y: w.y, geo: wagonGeo(), ry: 0.6 });
     for (const s of g.ships) { const far = s.where === 'toEurope' || s.where === 'fromEurope'; const d = s.where === 'port' ? RING.find(([dx, dy]) => inside(s.x + dx, s.y + dy) && isSea(g.tiles[at(s.x + dx, s.y + dy)])) ?? [1, 0] : [0, 0], x = far ? ox + VW + 0.22 : s.x + d[0] * 0.8, y = far ? oy + (g.ships.indexOf(s) % 5) * 1.35 : s.y + d[1] * 0.8; want.set('s' + s.id, { kind: 'ship', id: s.id, x, y, far, geo: shipGeo(s.type, NATION[g.nation].colors), ry: far && s.where === 'fromEurope' ? -Math.PI / 2 : Math.PI / 2 }); }
     for (const [k, t] of this.toks) if (!want.has(k)) { this.root.remove(t.mesh); remove(t.it); this.toks.delete(k); }
@@ -90,7 +92,8 @@ export class MapTable {
     t.mesh.geometry = geo; const far = !!w.far; t.mesh.visible = far || shown(Math.round(w.x), Math.round(w.y)) || t === this.held; const tile = app.g.tiles[at(Math.min(MAP_W - 1, Math.round(w.x)), Math.round(w.y))]; t.mesh.position.set(X(w.x) + (w.kind === 'ship' ? 0 : ((i % 3) - 1) * 0.042 * (i || w.kind === 'wagon' ? 1 : 0)), far ? 0.028 : isSea(tile) || w.kind === 'ship' ? 0.012 : 0.03, Z(w.y) + (w.kind === 'ship' ? i * 0.055 : 0.028 + Math.floor(i / 3) * 0.04)); t.mesh.rotation.y = w.ry; t.mesh.scale.setScalar(0.95);
   }
   private tip(t: Tok): string | null {
-    const g = app.g; if (t.kind === 'ship') { const s = g.ships.find((q) => q.id === t.id); if (!s) return null; return `${SHIP[s.type].name} „${s.name}”: ${s.where === 'toEurope' ? 'płynie do Europy' : s.where === 'fromEurope' ? 'wraca z Europy' : s.arrived ? 'czeka na podpis manifestu' : `ruch ${s.mp}, ładunek ${R.bagSum(s.cargo)}/${SHIP[s.type].hold}${s.people.length ? `, na pokładzie: ${s.people.length}` : ''}`}`; }
+    const g = app.g; if (t.kind === 'foe') { const o = g.others[t.id]; return o ? `Wojsko (${NATION[g.rivals[o.side].nation].name}) maszeruje na twoją kolonię` : null; }
+    if (t.kind === 'ship') { const s = g.ships.find((q) => q.id === t.id); if (!s) return null; return `${SHIP[s.type].name} „${s.name}”: ${s.where === 'toEurope' ? 'płynie do Europy' : s.where === 'fromEurope' ? 'wraca z Europy' : s.arrived ? 'czeka na podpis manifestu' : `ruch ${s.mp}, ładunek ${R.bagSum(s.cargo)}/${SHIP[s.type].hold}${s.people.length ? `, na pokładzie: ${s.people.length}` : ''}`}`; }
     if (t.kind === 'wagon') { const w = g.wagons.find((q) => q.id === t.id); if (!w) return null; return R.bagSum(w.cargo) ? `Wóz kupiecki: ładunek ${R.bagSum(w.cargo)}` : 'Wóz: postaw na osadzie, by handlować, albo na kolonii, by zawieźć zapasy'; }
     const p = g.people.find((q) => q.id === t.id); if (!p) return null; return `${ROLE[p.role].name} ${p.name}${p.skill ? ' (' + R.personTitle(p) + ')' : ''}: ruch ${Math.max(0, Math.ceil(p.mp))}${p.dest ? ', w drodze' : ''}`;
   }
@@ -112,6 +115,11 @@ export class MapTable {
     for (const col of g.cols) if (shown(...col.port)) { const [px, py] = col.port, lv = col.levels.fort, c = NATION[g.nation].colors; for (const [dx, dz, k] of [[-0.03, -0.03, 1], [0.024, -0.034, 0.85], [0.0, 0.0, 0.8]] as const) { b.box(0.034 * k, 0.026 * k, 0.028 * k, X(px) + dx, 0.028 + 0.013 * k, Z(py) + dz, '#efe2c2'); b.roof(0.042 * k, 0.018 * k, 0.036 * k, X(px) + dx, 0.028 + 0.026 * k, Z(py) + dz, '#a4452b'); }
     if (lv) for (const s of [-1, 1]) { b.box(0.11, 0.018, 0.006, X(px), 0.037, Z(py) + s * 0.056, lv > 1 ? '#a39d90' : '#7a5230'); b.box(0.006, 0.018, 0.11, X(px) + s * 0.056, 0.037, Z(py), lv > 1 ? '#a39d90' : '#7a5230'); }
     b.cyl(0.0022, 0.0022, 0.12, X(px) - 0.05, 0.088, Z(py) - 0.05, '#4a3220', { n: 5 }); b.box(0.046, 0.009, 0.002, X(px) - 0.026, 0.142, Z(py) - 0.05, c[0], { jit: 0 }); b.box(0.046, 0.009, 0.002, X(px) - 0.026, 0.133, Z(py) - 0.05, c[1], { jit: 0 }); b.box(0.046, 0.009, 0.002, X(px) - 0.026, 0.124, Z(py) - 0.05, c[2], { jit: 0 }); }
+    for (const r of g.rivals) for (const t of r.towns) if (shown(t.x, t.y) && g.tiles[at(t.x, t.y)].seen) {
+      const c = NATION[r.nation].colors, x = X(t.x), z = Z(t.y);
+      for (const [dx, dz, k] of [[-0.028, -0.02, 1], [0.028, -0.028, 0.8], [0.008, 0.028, 0.9]] as const) { b.box(0.034 * k, 0.026 * k, 0.028 * k, x + dx, 0.028 + 0.013 * k, z + dz, '#d9cdb2'); b.roof(0.042 * k, 0.018 * k, 0.036 * k, x + dx, 0.028 + 0.026 * k, z + dz, c[0]); }
+      b.cyl(0.0022, 0.0022, 0.12, x - 0.05, 0.088, z - 0.05, '#4a3220', { n: 5 }); c.forEach((col, i) => b.box(0.046, 0.009, 0.002, x - 0.026, 0.142 - i * 0.009, z - 0.05, col, { jit: 0 }));
+    }
     swap(this.land, b);
   }
   update(dt: number, t: number) { if (this.bellT < 1) { this.bellT = Math.min(1, this.bellT + dt); this.bell.rotation.z = Math.sin(this.bellT * 26) * 0.28 * (1 - this.bellT); } if (this.raid.visible) this.raid.position.y = 0.022 + Math.sin(t * 2) * 0.003; }
