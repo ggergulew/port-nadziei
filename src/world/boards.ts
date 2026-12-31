@@ -10,6 +10,7 @@ import { FADE, GOLD, GREEN, INK, Paper, RED } from '../ui/paper';
 import { REGION } from '../core/regions';
 import { view } from './mapTable';
 import { buildMenu } from './menu';
+import { buildVoyage } from './voyage';
 import { SPOT } from './scenery';
 import { at, isSea } from '../core/map';
 import { MAP_W } from '../core/state';
@@ -71,7 +72,7 @@ export function buildBoards(jump: (x: number, y: number) => void) {
   const sign = () => { const s = SPOT[app.spot], [dx, dz] = POS[app.spot] ?? [-1.05, -0.75], c = Math.cos(s[3]), q = Math.sin(s[3]); sr.position.set(s[0] + dx * c + dz * q, s[1] + 1.12, s[2] - dx * q + dz * c); sr.rotation.set(-0.25, Math.atan2(s[0] - sr.position.x, s[2] - sr.position.z), 0, 'YXZ'); sr.visible = !app.menu; };
   app.views.push(() => { sg.draw(() => { const g = app.g; sg.text(app.playing ? g.name : 'Dokąd idziesz?', sg.W / 2, 62, { size: 46, max: sg.W - 40, lines: 1, font: 'head', align: 'center', color: '#ffd98a' }); PL.forEach(([id, name, ic], i) => { const y = 84 + i * 106, here = app.spot === id || (id === 'map' && ['colony', 'congress', 'europe'].includes(app.spot)); const hot = (id === 'pier' && g.ships.some((s) => R.docked(g, s) && s.arrived)) || (id === 'tent' && !!R.dealHere(g)) || (id === 'fort' && !!g.raid?.arrived) || (id === 'map' && (!!g.demand || !!g.offer.length)); sg.button(24, y, sg.W - 48, 94, name, () => app.go(id), { on: here, icon: ic, size: 42, off: app.battle && id !== 'fort' }); if (hot && !here) { sg.c.fillStyle = '#ffcf3a'; sg.c.beginPath(); sg.c.arc(sg.W - 50, y + 26, 15, 0, 7); sg.c.fill(); sg.text('!', sg.W - 50, y + 36, { size: 30, bold: true, align: 'center', color: RED }); } }); sg.button(24, 622, sg.W - 48, 72, 'Menu', () => { app.menu = true; app.refresh(); }, { size: 34, color: '#4a3a2a' }); }); sign(); });
   input.onTeleport = () => { const s = nearestSpot(); if (s !== app.spot) { app.spot = s; } if (app.g) app.refresh(); }; input.onWalk = () => { if (nearestSpot() !== app.spot) input.onTeleport(); };
-  buildMenu(framed); const f = new Vector3();
+  buildMenu(framed); buildVoyage(framed); const f = new Vector3();
   // ---- dymek i komunikaty
   const tp = new Paper(0.74, 0.066, 1100, 'slate'); tp.mesh.renderOrder = 50; (tp.mesh.material as any).depthTest = false; (tp.mesh.material as any).transparent = true; tp.mesh.visible = false; app.world.scene.add(tp.mesh); let cur = ''; const cam = new Vector3();
   input.onTip = (s, at) => { tp.mesh.visible = !!s && !!at; if (!s || !at) return; if (s !== cur) { cur = s; tp.draw(() => tp.text(s, tp.W / 2, 48, { size: 34, align: 'center', max: tp.W - 40, lines: 1 })); } app.world.camera.getWorldPosition(cam); const d = cam.distanceTo(at); tp.mesh.position.copy(at); tp.mesh.position.y += 0.11 * Math.max(1, d); tp.mesh.position.lerp(cam, Math.min(0.5, 0.2 / d)); tp.mesh.scale.setScalar(Math.max(0.75, d * 0.8)); tp.mesh.lookAt(cam); };

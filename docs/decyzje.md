@@ -20,3 +20,4 @@
 - **Trudność:** złoto na start, podatki, siła i częstość najazdów, zapał kolonii. Sprawdzona symulacjami: im trudniej, tym mniej wygranych.
 - **Menu główne** stoi na końcu molo. Esc otwiera je w grze. Jeden zapis; nowa wyprawa ostrzega, zanim go zastąpi.
 - **Portugalia jako piąte państwo** (prośba właściciela gry, 31.12.2026). Premia: statki mają o jeden ruch więcej w turze.
+- **Miejsce kolonii wybiera się ze statku** (prośba właściciela gry, 31.12.2026). Gracz stoi przy sterze, a świat przesuwa się wokół niego, bez kołysania kamery. To jedyny wyjątek od zasady, że nic się nie rusza samo. Komfort trzeba sprawdzić na goglach.
