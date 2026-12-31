@@ -1,4 +1,6 @@
 import type { BuildingId, FatherId, Good, Nation, Role, ShipType, Skill, Terrain } from './data';
+import type { RegionId } from './regions';
+export type Level = 0 | 1 | 2;
 export const SAVE_VERSION = 2;
 export const MAP_W = 64, MAP_H = 50;
 export interface Tile { t: Terrain; forest: boolean; seen: boolean; plow: boolean; road: boolean; rumor: boolean; bonus: boolean }
@@ -19,6 +21,7 @@ export interface TaxDemand { rate: number; good: Good }
 export interface Colony { id: number; name: string; port: [number, number]; goods: Record<Good, number>; hammers: number; build: BuildingId | null; levels: Record<BuildingId, number>; artillery: number; export: Record<Good, boolean> }
 export interface Game {
   cols: Colony[]; cur: number; name: string;
+  /** Kraina wyprawy i trudność: 0 łatwa, 1 średnia, 2 trudna. */ region: RegionId; level: Level;
   v: number; seed: number; rng: number; nextId: number; nation: Nation; year: number; turn: number;
   tiles: Tile[]; port: [number, number]; people: Person[]; ships: Ship[]; wagons: Wagon[]; villages: Village[];
   goods: Record<Good, number>; gold: number; hammers: number; build: BuildingId | null; levels: Record<BuildingId, number>;

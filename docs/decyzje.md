@@ -14,3 +14,8 @@
 - **Bitwa najwyżej 170 s**, można ją oddać garnizonowi.
 - **Komfort:** teleport i obrót skokowy domyślnie, płynny chód jako opcja z przyciemnieniem. Kamera nigdy nie rusza się sama, poza zaciemnionym przeskokiem.
 - **Rdzenne narody** to partnerzy handlowi o wymyślonych nazwach. Atakowania ich wiosek nie ma.
+- **Wyprawa z mapy świata** (prośba właściciela gry, 30.12.2026). Trzy kroki: państwo, kierunek, miejsce lądowania. Lądować można na dowolnym polu wybrzeża; numery na mapie to znane miejsca (Floryda, Nowy Jork, Goa...).
+- **Afryka i Indie to osobne, pełne mapy** z tymi samymi zasadami. Różnią się terenem, towarami, złotem na start, nazwami miast i czasem rejsu (Indie: statek wraca po 2 latach).
+- **W Afryce i Indiach też tylko handel.** Miejscowe ludy to partnerzy o wymyślonych nazwach. Handlu ludźmi w grze nie ma i nie będzie.
+- **Trudność:** złoto na start, podatki, siła i częstość najazdów, zapał kolonii. Sprawdzona symulacjami: im trudniej, tym mniej wygranych.
+- **Menu główne** stoi na końcu molo. Esc otwiera je w grze. Jeden zapis; nowa wyprawa ostrzega, zanim go zastąpi.

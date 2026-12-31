@@ -1,6 +1,5 @@
-import {click,paper} from '../lib.mjs'; const V=(p,f,a)=>p.evaluate(f,a);
-export default async ({page,shot,wait})=>{ await wait(1200); await click(page, await paper(page,1224,900,630,765-0)); await wait(200); await click(page, await paper(page,1224,900,330,765)); await wait(500); await shot('m1');
- await V(page,()=>__port.app.start('england')); await wait(900); await V(page,()=>__port.app.go('plaza')); await wait(900);
+import {begin} from '../lib.mjs'; const V=(p,f,a)=>p.evaluate(f,a);
+export default async ({page,shot,wait})=>{ await wait(1200); await shot('m1'); await begin(page,'england'); await wait(900); await V(page,()=>__port.app.go('plaza')); await wait(900);
  const st=()=>V(page,()=>{const v=__port.world.camera.position.clone();__port.world.camera.getWorldPosition(v);return {x:v.x,y:v.y,z:v.z,yaw:__port.input.look.yaw,pitch:__port.input.look.pitch,spot:__port.app.spot,t:performance.now()}});
  let a=await st(); await page.mouse.move(480,200); await page.mouse.down({button:'right'}); await page.mouse.move(580,250,{steps:4}); await page.mouse.up({button:'right'}); let b=await st(); console.log('mysz w prawo i w dół: yaw',(b.yaw-a.yaw).toFixed(2),'pitch',(b.pitch-a.pitch).toFixed(2));
  await V(page,()=>{__port.input.look.yaw=0;__port.input.look.pitch=-.1});

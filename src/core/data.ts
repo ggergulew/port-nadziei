@@ -109,7 +109,7 @@ export const ROLE: Record<Role, { name: string; moves: number; cost: Partial<Rec
 
 export type Nation = 'england' | 'france' | 'spain' | 'dutch';
 export const NATION: Record<Nation, { name: string; king: string; colors: [string, string, string]; bonus: string }> = {
-  england: { name: 'Anglia', king: 'Król Anglii', colors: ['#c8352b', '#f4efe2', '#24407e'], bonus: 'Imigranci przybywają o 1/3 szybciej' },
+  england: { name: 'Anglia', king: 'Król Anglii', colors: ['#c8352b', '#f4efe2', '#c8352b'], bonus: 'Imigranci przybywają o 1/3 szybciej' },
   france: { name: 'Francja', king: 'Król Francji', colors: ['#2c4fa3', '#f4efe2', '#e2b93b'], bonus: 'Lepsze stosunki z sąsiadami' },
   spain: { name: 'Hiszpania', king: 'Król Hiszpanii', colors: ['#e2a52b', '#b8322a', '#e2a52b'], bonus: 'Bogatsze odkrycia zwiadowców' },
   dutch: { name: 'Niderlandy', king: 'Namiestnik Niderlandów', colors: ['#e07a2c', '#f4efe2', '#2c4fa3'], bonus: 'Stabilne ceny i większy statek' },

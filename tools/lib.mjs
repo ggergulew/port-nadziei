@@ -6,3 +6,5 @@ export const drag = async (page, a, b, n = 6, hold = 0) => { const [x, y] = awai
 export const obj = (page, f) => page.evaluate(f);
 /** Punkt świata na pergaminie o canvasie WxH, piksel (px,py). */
 export const paper = (page, W, H, px, py) => page.evaluate(([W, H, px, py]) => { let r = null; __port.world.scene.traverse((o) => { const c = o.material?.map?.image; if (c && c.width === W && c.height === H && o.geometry?.parameters?.width) { o.updateWorldMatrix(true, false); const g = o.geometry.parameters; const v = o.position.clone().set((px / W - 0.5) * g.width, (0.5 - py / H) * g.height, 0).applyMatrix4(o.matrixWorld); r = [v.x, v.y, v.z]; } }); return r; }, [W, H, px, py]);
+/** Omija menu: nowa gra w podanym państwie i krainie albo wczytanie zapisu (n = null). */
+export const begin = (page, n, region = 'america') => page.evaluate(([n, region]) => { const { app, R } = __port; app.start(n && { nation: n, ...R.homeTrip(n, region) }); }, [n, region]);

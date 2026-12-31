@@ -5,7 +5,7 @@ import * as R from './core/rules';
 import type { Ev, Game } from './core/state';
 import { play } from './audio';
 import { goTo, input } from './input';
-import { SPOT } from './world/scenery';
+import { SPOT, TITLE } from './world/scenery';
 
 export type SpotId = keyof typeof SPOT;
 const KEY = 'port-nadziei', BAK = KEY + '-kopia', OPT = KEY + '-opcje';
@@ -16,13 +16,17 @@ export interface Note { text: string; kind: Ev['kind'] }
 export const app = {
   world: null as unknown as World, g: null as unknown as Game, playing: false, battle: false, menu: true, spot: 'map' as SpotId, events: [] as Ev[], notes: [] as Note[],
   views: [] as (() => void)[], onTurn: [] as ((ev: Ev[]) => void)[], onNew: [] as (() => void)[], /** Przesunięto mapę na stole. */ onPan: [] as (() => void)[],
+  /** Zapisana gra do pokazania w menu, odczytana raz. */ saved: undefined as Game | null | undefined, peek(): Game | null { return (this.saved ??= R.decode(store.get(KEY)) ?? R.decode(store.get(BAK))); },
   hasSave: () => !!(R.decode(store.get(KEY)) ?? R.decode(store.get(BAK))),
   refresh() { for (const v of this.views) v(); },
   save() { if (!this.playing) return; const old = store.get(KEY); if (old) store.set(BAK, old); store.set(KEY, R.encode(this.g)); },
-  start(nation: Nation | null) {
-    const saved = nation ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(1 + Math.floor(Math.random() * 1e6), nation ?? 'england');
-    this.playing = true; this.menu = false; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.refresh(); play('fanfare', 0.7); this.go('map');
+  start(t: (R.Trip & { nation: Nation }) | null) {
+    const saved = t ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(1 + Math.floor(Math.random() * 1e6), t?.nation ?? 'england', t ?? undefined);
+    this.menu = false; this.playing = false; this.refresh(); this.playing = true; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.refresh(); play('fanfare', 0.7); this.go('map');
   },
+  /** Zapisuje grę i wraca do menu głównego. */
+  quit() { if (this.battle) return; this.save(); this.saved = undefined; this.playing = false; this.notes = []; this.menu = false; this.refresh(); this.title(); this.menu = true; this.refresh(); },
+  title() { const [x, y, z, yaw] = TITLE; goTo(x, y, z, yaw, 0); },
   /** Wykonuje rozkaz: błąd = komunikat i dźwięk odmowy, sukces = odświeżenie i zapis. */
   act(err: string | null, ok = 'place', ev: Ev[] = []): boolean { for (const e of ev) this.note(e.text, e.kind); if (err) { play('error'); this.note(err, 'bad'); this.refresh(); return false; } play(ok); this.save(); this.refresh(); return true; },
   note(text: string, kind: Ev['kind'] = 'info') { if (this.notes.some((n) => n.text === text)) return; this.notes.push({ text, kind }); if (this.notes.length > 5) this.notes.shift(); },

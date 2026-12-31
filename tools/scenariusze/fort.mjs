@@ -1,5 +1,5 @@
-import {click,drag,paper} from '../lib.mjs'; const V=(page,js,a)=>page.evaluate(js,a);
-export default async ({page,shot,wait})=>{ await wait(1200); await click(page, await paper(page,1224,900,200,600)); await wait(700);
+import { click,drag,paper, begin } from '../lib.mjs'; const V=(page,js,a)=>page.evaluate(js,a);
+export default async ({page,shot,wait})=>{ await wait(1200); await begin(page, 'england'); await wait(700);
  await V(page,()=>{__port.app.g.artillery=4;__port.app.g.levels.fort=1;__port.app.refresh();__port.app.go('fort')}); await wait(900); await shot('f1');
  const mz=()=>V(page,()=>{const o=__port.fort.muzzle;const v=o.position.clone();o.getWorldPosition(v);return [v.x,v.y,v.z]}); const Y=2.6; const L=()=>V(page,()=>__port.fort.load);
  const load=async()=>{ await drag(page,[25.25,Y+.63,-12.98],await mz()); const a=await L(); await drag(page,[25.63,Y+.63,-12.98],await mz()); const b=await L(); await drag(page,[25.15,Y+.96,-13.6],await mz(),6,3000); return [a,b,await L()].join(' > '); };

@@ -1,7 +1,8 @@
 /** Zasady gry jako czyste funkcje na obiekcie Game. Funkcje rozkazów zwracają tekst błędu albo null. */
 import { BUILDING, BUILDINGS, FATHER, FATHERS, FIELD_SKILL, GOOD, GOODS, NAMES, NATION, ROLE, SHIP, SKILL, TERRAIN, TOWNS, type BuildingId, type FatherId, type Good, type Nation, type Role, type ShipType, type Skill } from './data';
-import { at, findPath, inside, isSea, makeMap, RING, toLane } from './map';
-import { MAP_H, MAP_W, SAVE_VERSION, type Bag, type Colony, type Deal, type Ev, type Game, type Job, type Person, type Recruit, type Ship, type Tile, type Wagon } from './state';
+import { at, findPath, inside, isSea, landingNear, makeMap, RING, toLane } from './map';
+import { HOME_PLACE, nearest, REGION, type RegionId } from './regions';
+import { MAP_H, MAP_W, SAVE_VERSION, type Bag, type Colony, type Deal, type Level, type Ev, type Game, type Job, type Person, type Recruit, type Ship, type Tile, type Wagon } from './state';
 
 export const LAST_TURN = 100;
 export const FOOD_FOR_CHILD = 150;
@@ -40,10 +41,12 @@ export function canFound(g: Game, p: Person): string | null {
   if (!RING.some(([dx, dy]) => inside(p.x + dx, p.y + dy) && isSea(g.tiles[at(p.x + dx, p.y + dy)]))) return 'Kolonia potrzebuje wybrzeża';
   return toLane(g.tiles, [p.x, p.y]) ? null : 'Stąd nie wypłynie się na ocean';
 }
+/** Nazwa od najbliższego historycznego miasta, a gdy żadne nie pasuje, kolejna z listy państwa. */
+const townName = (g: Game, x: number, y: number) => { const free = REGION[g.region].towns.filter((t) => g.cols.every((c) => c.name !== t[0])), [p, d] = nearest(free, x, y); return d < 4.5 ? p[0] : TOWNS[g.nation].find((n) => g.cols.every((c) => c.name !== n) && !REGION[g.region].towns.some((t) => t[0] === n)) ?? p[0]; };
 /** Zakłada kolonię i przenosi do niej gubernatora. */
 export function found(g: Game, id: number): string | null {
   const p = g.people.find((q) => q.id === id); if (!p) return 'Nie ma takiego osadnika'; const e = canFound(g, p); if (e) return e;
-  const c = newColony(g.cols.length, TOWNS[g.nation][g.cols.length - 1], [p.x, p.y], { food: 40, lumber: 20, tools: 20 }), t = g.tiles[at(p.x, p.y)];
+  const c = newColony(g.cols.length, townName(g, p.x, p.y), [p.x, p.y], { food: 40, lumber: 20, tools: 20 }), t = g.tiles[at(p.x, p.y)];
   Object.assign(t, { forest: false, rumor: false, road: true }); if (t.t === 'hills' || t.t === 'marsh') t.t = 'plains'; g.cols.push(c); use(g, c.id); disarm(g, p); p.col = c.id; p.job = { t: 'idle' }; p.dest = null; p.work = 0; reveal(g, p.x, p.y, 2);
   for (const q of g.people) if (q.job.t === 'unit' && q !== p && inPort(g, q)) q.col = c.id;
   log(g, `Założono kolonię ${c.name}.`); return null;
@@ -71,16 +74,22 @@ function recruit(g: Game): Recruit {
   if (has(g, 'penn') || r < 0.3) { const skill = pick(g, skills); return { klass: 'free', skill, price: Math.round(SKILL[skill].price * 0.55 / 10) * 10 }; }
   return r < 0.5 ? { klass: 'free', skill: null, price: 240 } : r < 0.78 ? { klass: 'servant', skill: null, price: 180 } : { klass: 'criminal', skill: null, price: 130 };
 }
-export function newGame(seed: number, nation: Nation): Game {
-  const { tiles, port, villages } = makeMap(seed, nation);
+/** Wyprawa: dokąd, na które pole wybrzeża i jak trudno. */
+export interface Trip { region: RegionId; land: [number, number]; level: Level }
+export const homeTrip = (nation: Nation, region: RegionId = 'america'): Trip => { const p = REGION[region].places[HOME_PLACE[region][nation]]; return { region, land: landingNear(region, p[1], p[2]), level: 1 }; };
+export const LEVELS = [{ name: 'Łatwy', text: 'Więcej złota, niższe podatki, słabsze i rzadsze najazdy.' }, { name: 'Średni', text: 'Piraci zaglądają co kilkanaście lat.' }, { name: 'Trudny', text: 'Mniej złota, wyższe podatki, a wrogowie są silniejsi i atakują częściej.' }] as const;
+/** Przerwa do następnego najazdu zależnie od trudności. */
+const calm = (g: Game, a: number, b: number) => g.turn + Math.round(ri(g, a, b) * [1.5, 1, 0.7][g.level]);
+export function newGame(seed: number, nation: Nation, trip: Trip = homeTrip(nation)): Game {
+  const { region, level } = trip, { tiles, port, villages } = makeMap(seed, region, trip.land);
   const zero = () => Object.fromEntries(GOODS.map((k) => [k, 0])) as Record<Good, number>;
   const first = newColony(0, 'Port Nadziei', port, { food: 80, lumber: 60, tools: 60, muskets: 50, trade: 60, furs: 40, sugar: 20 }); first.artillery = 1;
   const g: Game = {
-    v: SAVE_VERSION, seed, rng: seed ^ 0x5bd1e995, nextId: 1, nation, year: 1607, turn: 1, tiles, port, people: [], ships: [], wagons: [], villages,
-    cols: [first], cur: 0, name: first.name, goods: first.goods, gold: 400, hammers: 0, build: 'fort', levels: first.levels, artillery: 1,
+    region, level, v: SAVE_VERSION, seed, rng: seed ^ 0x5bd1e995, nextId: 1, nation, year: 1607, turn: 1, tiles, port, people: [], ships: [], wagons: [], villages,
+    cols: [first], cur: 0, name: first.name, goods: first.goods, gold: [700, 400, 250][level] + REGION[region].gold, hammers: 0, build: 'fort', levels: first.levels, artillery: 1,
     price: Object.fromEntries(GOODS.map((k) => [k, GOOD[k].bid])) as Record<Good, number>, vol: zero(), tax: 0, localTax: 0, boycott: [], demand: null, nextTax: 11,
     export: first.export,
-    crosses: 0, immigrants: 0, docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: 7, war: null, over: null, log: [],
+    crosses: 0, immigrants: 0, docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: [12, 7, 5][level], war: null, over: null, log: [],
     stats: { traded: 0, deals: 0, battles: 0, explored: 0, moved: 0, manifests: 0, built: 0 },
   };
   if (nation === 'france') villages.forEach((v) => (v.mood = 75));
@@ -268,12 +277,12 @@ function inEurope(g: Game, s: Ship) {
   for (const i of [...s.orders.recruits].sort((a, b) => b - a)) { const r = g.pool[i]; if (r && r.price <= g.gold) { g.gold -= r.price; come(r); g.pool[i] = recruit(g); } }
   if (s.orders.train && g.gold >= SKILL[s.orders.train].price) { g.gold -= SKILL[s.orders.train].price; come({ klass: 'free', skill: s.orders.train, price: 0 }); }
   while (g.docks.length && s.people.length < seats(s)) come(g.docks.shift()!);
-  s.orders = { buy: s.auto ? s.orders.buy : {}, recruits: [], train: null }; s.where = 'fromEurope'; s.eta = 1;
+  s.orders = { buy: s.auto ? s.orders.buy : {}, recruits: [], train: null }; s.where = 'fromEurope'; s.eta = REGION[g.region].voyage;
 }
 export const shipPrice = (g: Game, t: ShipType) => Math.round(SHIP[t].price * (g.levels.docks >= 2 ? 0.7 : 1));
 export function buyShip(g: Game, t: ShipType): string | null {
   const c = shipPrice(g, t); if (g.war && g.levels.docks < 2) return 'Trwa wojna: potrzebna własna stocznia'; if (g.gold < c) return `Potrzeba ${c} dukatów`;
-  g.gold -= c; const s = addShip(g, t, 'fromEurope'); s.eta = 1; log(g, `Zamówiono: ${SHIP[t].name}.`); return null;
+  g.gold -= c; const s = addShip(g, t, 'fromEurope'); s.eta = REGION[g.region].voyage; log(g, `Zamówiono: ${SHIP[t].name}.`); return null;
 }
 export const ARTILLERY = 500;
 export function buyArtillery(g: Game): string | null { if (g.war) return 'Trwa wojna: porty Europy są zamknięte'; if (g.gold < ARTILLERY) return `Potrzeba ${ARTILLERY} dukatów`; g.gold -= ARTILLERY; g.artillery++; return null; }
@@ -441,7 +450,7 @@ function sail(g: Game, s: Ship, ev: Ev[]) {
 }
 function seaFight(g: Game, s: Ship, ev: Ev[]) {
   const guns = SHIP[s.type].guns, r = g.raid!; let t: string;
-  if (guns && rnd(g) < guns / (guns + r.ships * 2)) { r.ships--; t = `${s.name} zatapia okręt wroga!`; if (r.ships <= 0) { g.raid = null; g.nextRaid = g.turn + ri(g, 9, 14); g.gold += 150; t += ' Zatoka jest bezpieczna.'; if (g.war) warWaveWon(g, ev); } ev.push({ kind: 'good', text: t }); } else { s.cargo = {}; [s.x, s.y] = g.cols[s.col].port; s.where = 'port'; s.dest = null; s.land = null; ashore(g, s); t = `${s.name} ucieka do portu bez ładunku.`; ev.push({ kind: 'bad', text: t }); }
+  if (guns && rnd(g) < guns / (guns + r.ships * 2)) { r.ships--; t = `${s.name} zatapia okręt wroga!`; if (r.ships <= 0) { g.raid = null; g.nextRaid = calm(g, 9, 14); g.gold += 150; t += ' Zatoka jest bezpieczna.'; if (g.war) warWaveWon(g, ev); } ev.push({ kind: 'good', text: t }); } else { s.cargo = {}; [s.x, s.y] = g.cols[s.col].port; s.where = 'port'; s.dest = null; s.land = null; ashore(g, s); t = `${s.name} ucieka do portu bez ładunku.`; ev.push({ kind: 'bad', text: t }); }
   s.mp = 0; log(g, t);
 }
 
@@ -462,9 +471,9 @@ export function autoBattle(g: Game, ev: Ev[]) {
 export function finishBattle(g: Game, sunk: number, ev: Ev[]) {
   const r = g.raid; if (!r) return;
   const left = Math.max(0, r.ships - sunk), attack = left * r.troops, def = defence(g), won = !left || def * (0.8 + rnd(g) * 0.4) >= attack;
-  g.raid = null; g.nextRaid = g.turn + ri(g, 11, 17); let t: string;
+  g.raid = null; g.nextRaid = calm(g, 11, 17); let t: string;
   if (won) {
-    g.stats.battles++; const loot = r.kind === 'pirates' ? 80 * sunk + 40 : 0; g.gold += loot; g.solPts += 6;
+    g.stats.battles++; const loot = r.kind === 'pirates' ? Math.round((80 * sunk + 40) * [1.5, 1, 0.6][g.level]) : 0; g.gold += loot; g.solPts += 6;
     t = left ? `Desant odparty na murach. Zatopione okręty: ${sunk}.` : `Zwycięstwo! Zatopiono wszystkie okręty: ${sunk}.`; if (loot) t += ` Łup: ${loot} dukatów.`;
     if (has(g, 'washington')) { const p = g.people.find((q) => q.job.t === 'unit' && inPort(g, q) && ROLE[q.role].str >= 2 && q.skill !== 'soldier'); if (p) p.skill = 'soldier'; }
     ev.push({ kind: 'battle', text: t }); log(g, t); if (r.kind === 'royal' && g.war) warWaveWon(g, ev); return;
@@ -529,7 +538,7 @@ export function endTurn(g: Game): Ev[] {
   for (const c of g.cols) { use(g, c.id); const n = ev.length, f = colonyYear(g, ev); bells += f.bells; crosses += f.crosses; g.gold += [0, 2, 5][g.localTax] * colonists(g).length; if (g.cols.length > 1) for (let i = n; i < ev.length; i++) ev[i].text = `${c.name}: ${ev[i].text}`; }
   use(g, home);
   // 5. złoto, wolność, Kongres
-  g.bells += bells; g.solPts = g.solPts * [0.985, 0.975, 0.95][g.localTax] + bells; const before = g.sol; g.sol = Math.min(100, Math.round(100 * g.solPts / (g.people.length * 30 + 40)));
+  g.bells += bells; g.solPts = g.solPts * [0.985, 0.975, 0.95][g.localTax] + bells * [1.2, 1, 0.9][g.level]; const before = g.sol; g.sol = Math.min(100, Math.round(100 * g.solPts / (g.people.length * 30 + 40)));
   if (before < 50 && g.sol >= 50) ev.push({ kind: 'good', text: 'Połowa kolonii pragnie wolności! Możesz ogłosić niepodległość.' });
   if (g.bells >= fatherCost(g) && !g.offer.length && g.fathers.length < FATHERS.length) { const free = FATHERS.filter((x) => !g.fathers.includes(x)); while (g.offer.length < 3 && free.length) g.offer.push(free.splice(Math.floor(rnd(g) * free.length), 1)[0]); ev.push({ kind: 'father', text: 'Kongres wybiera ojca założyciela.' }); }
   g.crosses += crosses; const need = (12 + g.immigrants * 6) * (g.nation === 'england' ? 0.67 : 1);
@@ -557,13 +566,13 @@ export function endTurn(g: Game): Ev[] {
   if (!g.deal && g.turn >= g.nextEnvoy) { g.deal = makeDeal(g); g.nextEnvoy = g.turn + ri(g, 3, 5); if (g.deal) ev.push({ kind: 'envoy', text: `Wysłannik osady ${g.villages[g.deal.village].name} czeka w namiocie.` }); }
   // 10. król
   if (!g.war && g.turn >= g.nextTax && g.stats.traded > 0) {
-    g.nextTax = g.turn + ri(g, 8, 12); let rate = ri(g, 2, 6); if (has(g, 'franklin')) rate = Math.ceil(rate / 2);
+    g.nextTax = g.turn + ri(g, 8, 12); let rate = ri(g, 1 + g.level, 5 + g.level); if (has(g, 'franklin')) rate = Math.ceil(rate / 2);
     const good = GOODS.filter((k) => !g.boycott.includes(k) && k !== 'food').reduce((a, b) => (g.goods[b] * g.price[b] > g.goods[a] * g.price[a] ? b : a)); g.demand = { rate, good }; ev.push({ kind: 'tax', text: `${NATION[g.nation].king} żąda wyższego podatku.` });
   }
   // 11. najazdy i wojna
   if (g.raid && !g.raid.arrived) advanceRaid(g, ev);
-  else if (!g.raid && g.war && g.turn >= g.war.next) spawnRaid(g, 'royal', 6 - g.war.waves, 3 + (4 - g.war.waves), ev);
-  else if (!g.raid && !g.war && g.turn >= g.nextRaid) spawnRaid(g, 'pirates', Math.min(4, 1 + Math.floor(g.turn / 16)), 2 + Math.floor(g.turn / 25), ev);
+  else if (!g.raid && g.war && g.turn >= g.war.next) spawnRaid(g, 'royal', 6 - g.war.waves, 2 + g.level + (4 - g.war.waves), ev);
+  else if (!g.raid && !g.war && g.turn >= g.nextRaid) spawnRaid(g, 'pirates', Math.max(1, Math.min(4, 1 + Math.floor(g.turn / 16) + g.level - 1)), 1 + g.level + Math.floor(g.turn / 25), ev);
   if (g.turn > LAST_TURN && !g.war && !g.over) { g.over = 'retired'; ev.push({ kind: 'over', text: 'Kadencja gubernatora dobiegła końca.' }); }
   return ev;
 }
@@ -608,7 +617,7 @@ export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
-    const g = { ...o, tiles: unpackTiles(o.tiles) } as Game; relink(g); return g;
+    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); return g;
   } catch { return null; }
 }
 /** Zapis sprzed mapy kontynentu: dorobek kolonii zostaje, port trafia na nową mapę. */

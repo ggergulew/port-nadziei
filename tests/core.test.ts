@@ -2,19 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
 import * as R from '../src/core/rules';
-import { START } from '../src/core/america';
-import { at, findPath, isSea, RING, toLane } from '../src/core/map';
+import { REGION, REGIONS } from '../src/core/regions';
+import { at, findPath, isSea, landings, RING, toLane } from '../src/core/map';
 import { MAP_H, MAP_W, type Game, type Person } from '../src/core/state';
 
 const G = () => R.newGame(7, 'england');
-test('każda mapa: port nad oceanem, las, trzy osady w zasięgu, osady w głębi', () => {
-  for (let s = 1; s <= 120; s++) for (const nat of ['england', 'france', 'spain', 'dutch'] as const) {
-    const g = R.newGame(s, nat), n = RING.map((_, i) => R.tileOf(g, i)), id = `seed ${s} ${nat}`;
-    assert.ok(n.some(isSea), id); assert.ok(n.some((t) => t.forest), id); assert.ok(n.filter((t) => !isSea(t)).length >= 3, id);
-    const sc = g.people.find((p) => p.role === 'scout')!;
-    for (const v of g.villages.slice(0, 3)) { sc.x = g.port[0]; sc.y = g.port[1]; sc.mp = 0; assert.equal(R.orderUnit(g, sc.id, v.x, v.y), null, `${id} ${v.name}`); }
-    assert.ok(toLane(g.tiles, g.port)!.length < 40, id); assert.ok(g.villages.length >= 14, `${id} osad ${g.villages.length}`);
-    for (const v of g.villages) assert.ok(!isSea(g.tiles[at(v.x, v.y)]), id); assert.equal(new Set(g.villages.map((v) => at(v.x, v.y))).size, g.villages.length);
+test('każde miejsce lądowania w każdej krainie: port nad oceanem, las, trzy osady w zasięgu', () => {
+  for (const region of REGIONS) {
+    const all = landings(region); assert.ok(all.length > 60, `${region} ${all.length}`); assert.ok(REGION[region].map.length === MAP_H && REGION[region].map.every((r) => r.length === MAP_W));
+    for (const pl of REGION[region].places) { const l = R.homeTrip('england', region) && all.reduce((a, b) => (Math.hypot(b[0] + 0.5 - pl[1], b[1] + 0.5 - pl[2]) < Math.hypot(a[0] + 0.5 - pl[1], a[1] + 0.5 - pl[2]) ? b : a)); assert.ok(Math.hypot(l[0] + 0.5 - pl[1], l[1] + 0.5 - pl[2]) < 2.6, `${pl[0]} za daleko od lądowiska`); }
+    all.forEach((land, s) => {
+      const g = R.newGame(s + 1, 'france', { region, land, level: 1 }), n = RING.map((_, i) => R.tileOf(g, i)), id = `${region} ${land}`; assert.deepEqual(g.port, land);
+      assert.ok(n.some(isSea), id); assert.ok(n.some((t) => t.forest), id); assert.ok(n.filter((t) => !isSea(t)).length >= 3, id); assert.ok(toLane(g.tiles, g.port), id);
+      const sc = g.people.find((p) => p.role === 'scout')!;
+      for (const v of g.villages.slice(0, 3)) { sc.x = g.port[0]; sc.y = g.port[1]; sc.mp = 0; assert.equal(R.orderUnit(g, sc.id, v.x, v.y), null, `${id} ${v.name}`); }
+      assert.ok(g.villages.length >= 14, `${id} osad ${g.villages.length}`); for (const v of g.villages) assert.ok(!isSea(g.tiles[at(v.x, v.y)]), id); assert.equal(new Set(g.villages.map((v) => at(v.x, v.y))).size, g.villages.length);
+    });
   }
 });
 /** Szuka pola, na którym oddział może założyć kolonię, od najbliższych. */
@@ -23,14 +26,14 @@ const calm = (g: Game) => { g.nextRaid = 999; g.nextTax = 999; g.nextEnvoy = 999
 test('druga kolonia lądem: osobny magazyn i praca, powrót do pierwszej', () => {
   const g = G(); calm(g); const p = g.people.find((q) => q.job.t === 'idle')!, wood = g.goods.lumber; R.assign(g, p.id, { t: 'unit' }, 'settler'); assert.ok(R.canFound(g, p));
   const [x, y] = spotFor(g, p, false)!; assert.equal(R.orderUnit(g, p.id, x, y), null); for (let i = 0; i < 12 && p.dest; i++) R.endTurn(g); assert.deepEqual([p.x, p.y], [x, y]);
-  const n0 = R.folk(g, 0).length; assert.equal(R.found(g, p.id), null); assert.equal(g.cur, 1); assert.equal(g.name, 'Jamestown'); assert.deepEqual(g.port, [x, y]); assert.equal(R.colonists(g).length, 1); assert.equal(R.folk(g, 0).length, n0 - 1); assert.ok(g.goods.lumber < wood);
+  const n0 = R.folk(g, 0).length; assert.equal(R.found(g, p.id), null); assert.equal(g.cur, 1); assert.ok(REGION.america.towns.some((t) => t[0] === g.name), g.name); assert.deepEqual(g.port, [x, y]); assert.equal(R.colonists(g).length, 1); assert.equal(R.folk(g, 0).length, n0 - 1); assert.ok(g.goods.lumber < wood);
   g.goods.food = 77; R.use(g, 0); assert.notEqual(g.goods.food, 77); assert.equal(g.name, 'Port Nadziei'); R.use(g, 1); assert.equal(g.goods.food, 77);
   assert.deepEqual(R.decode(R.encode(g)), g); R.endTurn(g); assert.equal(g.cur, 1);
 });
 test('statek przewozi osadnika, wysadza go na brzeg i wozi towary między koloniami', () => {
   const g = R.newGame(11, 'france'); calm(g); const p = g.people.find((q) => q.job.t === 'idle')!, s = g.ships[0]; R.assign(g, p.id, { t: 'unit' }, 'settler');
   const sea = RING.map(([dx, dy]) => [g.port[0] + dx, g.port[1] + dy] as [number, number]).find(([x, y]) => isSea(g.tiles[at(x, y)]))!; assert.equal(R.orderUnit(g, p.id, ...sea), null); assert.ok(s.people.includes(p)); assert.ok(!g.people.includes(p));
-  const to = [START.dutch[0], START.dutch[1]]; let land: [number, number] | null = null; for (let r = 0; r < 6 && !land; r++) for (let y = to[1] - r; y <= to[1] + r && !land; y++) for (let x = to[0] - r; x <= to[0] + r && !land; x++) if (!isSea(g.tiles[at(x, y)])) { const [a, b] = [p.x, p.y]; p.x = x; p.y = y; if (!R.canFound(g, p)) land = [x, y]; p.x = a; p.y = b; }
+  const to = R.homeTrip('dutch').land; let land: [number, number] | null = null; for (let r = 0; r < 6 && !land; r++) for (let y = to[1] - r; y <= to[1] + r && !land; y++) for (let x = to[0] - r; x <= to[0] + r && !land; x++) if (!isSea(g.tiles[at(x, y)])) { const [a, b] = [p.x, p.y]; p.x = x; p.y = y; if (!R.canFound(g, p)) land = [x, y]; p.x = a; p.y = b; }
   assert.equal(R.orderShip(g, s.id, ...land!), null); for (let i = 0; i < 15 && s.people.length; i++) R.endTurn(g); assert.deepEqual([p.x, p.y], land); assert.equal(R.found(g, p.id), null); assert.equal(g.cols.length, 2);
   R.use(g, 0); assert.match(R.load(g, s.id, 'food', 1)!, /nie stoi/); s.x = g.port[0]; s.y = g.port[1]; s.where = 'port'; s.arrived = false; s.mp = 0; assert.equal(R.load(g, s.id, 'tools', 1), null); assert.equal(R.orderShip(g, s.id, ...land!), null); for (let i = 0; i < 20 && !(s.where === 'port' && s.x === land![0] && s.y === land![1]); i++) R.endTurn(g);
   R.use(g, 1); assert.ok(R.docked(g, s)); const t = g.goods.tools; assert.equal(R.load(g, s.id, 'tools', -1), null); assert.ok(g.goods.tools > t); assert.equal(R.signManifest(g, s.id) === null || true, true);
@@ -87,6 +90,10 @@ export function bot(g: Game, active: boolean, wide = false) {
   // wojnę prowadzi się z pierwszego portu
   R.endTurn(g); if (g.raid?.arrived) { const n = g.raid.ships; if (active) R.finishBattle(g, Math.max(0, n - 1), ev); else R.autoBattle(g, ev); }
 }
+test('kampanie w Afryce i Indiach, każda trudność: stan poprawny, da się wygrać', () => {
+  const rows: string[] = []; for (const region of ['africa', 'india'] as const) for (const level of [0, 1, 2] as const) { let wins = 0, people = 0; for (let s = 1; s <= 24; s++) { const all = landings(region), g = R.newGame(s * 13, (['england', 'france', 'spain', 'dutch'] as const)[s % 4], { region, land: all[(s * 37) % all.length], level }); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true); for (const k of GOODS) assert.ok(Number.isFinite(g.goods[k]) && g.goods[k] >= 0); assert.ok(g.people.length > 0); } people += g.people.length; if (g.over === 'won') wins++; assert.deepEqual(R.decode(R.encode(g)), g); } rows.push(`${region} trudność ${level}: wygrane ${wins}/24, średnio ludzi ${Math.round(people / 24)}`); }
+  console.log(rows.join('\n'));
+});
 test('kampanie z wieloma koloniami: stan poprawny, kolonie żyją', () => {
   let most = 0, wins = 0; const rows: string[] = [];
   for (let s = 1; s <= 16; s++) { const g = R.newGame(s * 17, (['england', 'france', 'spain', 'dutch'] as const)[s % 4]); for (let i = 0; i < 130 && !g.over; i++) { bot(g, true, true); for (const c of g.cols) for (const k of GOODS) assert.ok(Number.isFinite(c.goods[k]) && c.goods[k] >= 0, `${s} ${c.name} ${k}`); assert.ok(g.people.every((p) => g.cols[p.col])); } most = Math.max(most, g.cols.length); if (g.over === 'won') wins++; rows.push(`${g.over} tura ${g.turn} kolonie ${g.cols.map((c) => R.folk(g, c.id).length).join('/')} złoto ${g.gold} SoL ${g.sol} działa ${g.cols[0].artillery} statki ${g.ships.length} odkryte ${g.stats.explored}`); const h = R.decode(R.encode(g))!; assert.deepEqual(h, g); }

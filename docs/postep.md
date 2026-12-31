@@ -3,6 +3,7 @@
 Etap 2 z 6: grywalny prototyp.
 
 ## Gotowe
+Menu główne. Wyprawa z mapy świata: państwo, kierunek (Ameryka Północna, Afryka, Indie), miejsce lądowania, trzy poziomy trudności.
 Kontynent Ameryki Północnej z wieloma koloniami, przewożenie osadników statkiem, wozy i statki między koloniami, najazdy na różne porty.
 Gabinet (mapa, stół kolonii, Kongres, giełda, kronika), molo z manifestem, magazyn, namiot z targowaniem, fort z działem, najazdy, wojna o niepodległość, zapis z kopią, menu i ustawienia.
 
@@ -10,7 +11,8 @@ Gabinet (mapa, stół kolonii, Kongres, giełda, kronika), molo z manifestem, ma
 Podoba się połączenie Colonization z zarządzaniem osadą, chce grać dalej. Poprawione: odwrócona mysz, za wolny chód, brak biegu (Shift; w goglach wciśnięcie lewej gałki przy ruchu płynnym), ściany zatrzymują gracza. Wybrał wiele kolonii na mapie Ameryki Północnej: zrobione tego samego dnia.
 
 ## Sprawdzone
-- Zasady: 14 testów. Symulowane kampanie: jedna kolonia 17 wygranych z 40, wiele kolonii 6 z 16.
+- Zasady: 15 testów. Symulowane kampanie (łatwy/średni/trudny, z 24): Afryka 11/10/4, Indie 19/9/9. Ameryka: jedna kolonia 14 z 40, wiele kolonii 6 z 16.
+- Menu i cały wybór wyprawy: mysz, kontrolery i dłonie w emulatorze.
 - Mysz w Chrome bez okna: przewijanie mapy, założenie kolonii lądem i ze statku, podróż, najazd na drugą kolonię, zapis i wczytanie, przejście starego zapisu.
 - Emulator gogli, kontrolery i dłonie: strzałka mapy, przewijanie przy brzegu, założenie kolonii, podróż. Kontrolery także: manifest, dzwon, działo, teleport.
 - W emulatorze w gabinecie do 146 wywołań rysowania i 274 tys. trójkątów (oboje oczu).

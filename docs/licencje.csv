@@ -5,3 +5,4 @@ src/fonts/bitter-*,Bitter Project Authors,https://fonts.google.com/specimen/Bitt
 "src/gfx/models/*.bin, tools/iwsdk-assets",Meta Platforms (IWSDK),https://github.com/facebook/immersive-web-sdk,MIT,2026-12-30,nota MIT
 "pozostałe modele, ikony, dźwięki, muzyka",własne (kod projektu),,własne,2026-12-30,nie
 src/core/america.ts (zarys wybrzeża),Natural Earth (przez world-atlas),https://www.naturalearthdata.com,domena publiczna,2026-12-30,nie
+src/core/regionMaps.ts i src/gfx/worldPaths.ts (zarysy lądów),Natural Earth (przez world-atlas),https://www.naturalearthdata.com,domena publiczna,2026-12-30,nie

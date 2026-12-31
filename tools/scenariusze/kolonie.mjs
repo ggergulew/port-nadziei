@@ -1,5 +1,5 @@
 /** Kontynent: przewijanie stołu, mapka świata, osadnik w drogę i na statek, druga kolonia, podróż, zapis. Prawdziwa mysz. */
-import { click, drag } from '../lib.mjs';
+import { click, drag, begin } from '../lib.mjs';
 const V = (page, f, a) => page.evaluate(f, a);
 /** Punkt pergaminu, znaleziony po rozmiarze kartki. */
 const pt = (page, W, H, px, py) => V(page, ([W, H, px, py]) => { let r = null; __port.world.scene.traverse((o) => { const c = o.material?.map?.image; if (c && c.width === W && c.height === H && o.geometry?.parameters?.width) { o.updateWorldMatrix(true, false); const g = o.geometry.parameters; const v = o.position.clone().set((px / W - 0.5) * g.width, (0.5 - py / H) * g.height, 0).applyMatrix4(o.matrixWorld); r = [v.x, v.y, v.z]; } }); return r; }, [W, H, px, py]);
@@ -7,7 +7,7 @@ const pt = (page, W, H, px, py) => V(page, ([W, H, px, py]) => { let r = null; _
 const tok = (page, k) => V(page, (k) => { const m = __port.map.toks.get(k).mesh; m.updateWorldMatrix(true, false); const p = m.getWorldPosition(m.position.clone()); return [p.x, p.y + 0.04, p.z]; }, k);
 const tile = (page, x, y) => V(page, ([x, y]) => { const w = __port.map.window(); return [-2 + (x - w.x - (w.w - 1) / 2) * 0.125, 1.07, 6.35 + (y - w.y - (w.h - 1) / 2) * 0.125]; }, [x, y]);
 export default async ({ page, shot, wait }) => {
-  await wait(1200); await click(page, await pt(page, 1224, 900, 200, 600)); await wait(1200); await shot('k1');
+  await wait(1200); await begin(page, 'england'); await wait(1200); await shot('k1');
   console.log('start', await V(page, () => __port.app.playing + ' ' + __port.app.g.nation + ' port ' + __port.app.g.port));
   // strzałka na zachód, skok z mapki i powrót
   const w0 = await V(page, () => __port.map.window()); await click(page, [-2 - 1.215, 1.075, 6.35]); const w1 = await V(page, () => __port.map.window()); console.log('strzałka', w0.x, '->', w1.x);
@@ -24,5 +24,5 @@ export default async ({ page, shot, wait }) => {
   const q = await V(page, () => { const { app, R } = __port, g = app.g, p = g.people.find((q) => q.job.t !== 'unit' && q.col === g.cur); app.act(R.assign(g, p.id, { t: 'unit' }, 'settler')); const sh = g.ships.find((s) => R.docked(g, s)); return { p: p.id, s: sh?.id }; }); console.log('statek', JSON.stringify(q));
   await drag(page, await tok(page, 'u' + q.p), await tok(page, 's' + q.s)); console.log('pokład', await V(page, (id) => __port.app.g.ships.find((s) => s.id === id).people.length, q.s)); await shot('k7');
   const r = await V(page, () => __port.world.renderer.info.render); console.log('rysowanie', r.calls, r.triangles); console.log('zapis', await V(page, () => localStorage.getItem('port-nadziei').length));
-  await page.reload(); await page.waitForFunction(() => window.__port, null, { timeout: 60000 }); await wait(1200); await click(page, await pt(page, 1224, 900, 612, 262)); await wait(1000); console.log('po odświeżeniu', await V(page, () => __port.app.g.cols.map((c) => c.name).join(', ') + ', ' + __port.app.g.name + ', na statku ' + __port.app.g.ships[0].people.length)); await shot('k8');
+  await page.reload(); await page.waitForFunction(() => window.__port, null, { timeout: 60000 }); await wait(1200); await begin(page, null); await wait(1000); console.log('po odświeżeniu', await V(page, () => __port.app.g.cols.map((c) => c.name).join(', ') + ', ' + __port.app.g.name + ', na statku ' + __port.app.g.ships[0].people.length)); await shot('k8');
 };

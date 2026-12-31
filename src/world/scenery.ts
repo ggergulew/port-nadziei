@@ -4,6 +4,7 @@ import { B, figure, GLOW, loadBin, MAT, swap } from '../gfx/build';
 import { addBlocker, addFloor } from '../input';
 import { BUILDING, type BuildingId } from '../core/data';
 import { app } from '../app';
+import { REGION } from '../core/regions';
 import type { Game } from '../core/state';
 
 export const FORT_Y = 2.6, SEA_Y = -1.15;
@@ -11,6 +12,8 @@ export const SPOT = {
   map: [-2, 0.15, 7.95, 0], colony: [2.15, 0.15, 7.75, 0], congress: [3.25, 0.15, 5.6, -Math.PI / 2], europe: [-3.2, 0.15, 5.6, Math.PI / 2],
   pier: [-5.1, 0, -18.7, -0.45], store: [-13.2, 0, -1.3, Math.PI / 2], tent: [11, 0, -1.9, 0], fort: [24.55, FORT_Y, -11.9, 0], plaza: [0, 0, -4, 0],
 } as const;
+/** Widok z końca mola na miasto: tło menu głównego. */
+export const TITLE = [-5, 0, -34, Math.PI] as const;
 const STONE = '#8f8a80', STONE2 = '#a39d90', WOOD = '#7a5230', WOOD2 = '#946539', DARK = '#4a3220', PLASTER = '#e4d5b4', TILE = '#a4452b', THATCH = '#b08d4a';
 
 const LAMP: Record<string, [number, number, number]> = { map: [0, 2.7, 6.9], store: [-14.8, 3.1, -1.3], tent: [11.3, 2.2, -2.9] };
@@ -83,7 +86,7 @@ export async function buildScenery(world: World, g: Game): Promise<Scenery> {
   const fp = flag.geometry.attributes.position;
   return {
     town: mesh, flag, shadows: () => { R.shadowMap.needsUpdate = true; },
-    refresh(game) { const y = game.port[1]; palms.visible = y >= 27; firs.visible = !palms.visible; soil.color.set(y < 16 ? '#d3e4ea' : y < 27 ? '#eef6e6' : y < 38 ? '#ffffff' : '#fff0cc'); const tb = new B(); town(tb, game, 24); swap(mesh, tb); R.shadowMap.needsUpdate = true; },
+    refresh(game) { const y = Math.abs(REGION[game.region].lat(game.port[1])); palms.visible = y <= 38.5; firs.visible = !palms.visible; soil.color.set(y > 49.5 ? '#d3e4ea' : y > 38.5 ? '#eef6e6' : y > 27.5 ? '#ffffff' : '#fff0cc'); const tb = new B(); town(tb, game, 24); swap(mesh, tb); R.shadowMap.needsUpdate = true; },
     update(_dt, t) { water.uniforms.t.value = t; const L = LAMP[app.spot] ?? LAMP.map; if (lamp.position.x !== L[0]) lamp.position.set(L[0], L[1], L[2]); clouds.position.x = Math.sin(t * 0.004) * 30; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i); fp.setZ(i, Math.sin(t * 4 - x * 2.4) * 0.16 * (x + 1.2)); } fp.needsUpdate = true; },
   };
 }

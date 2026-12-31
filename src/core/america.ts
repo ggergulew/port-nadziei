@@ -52,5 +52,3 @@ export const AMERICA = [
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~sssmssssss~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ms~mshhssshsh~~~~~~~~~~~~~~~~~~~~~~',
 ];
-/** Historyczne miejsca pierwszych osad: Wirginia, Quebec, Floryda, Nowy Jork. */
-export const START = { england: [43, 28], france: [44, 18], spain: [41, 35], dutch: [44, 24] } as const;

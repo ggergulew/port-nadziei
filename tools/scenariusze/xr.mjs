@@ -1,3 +1,4 @@
+import { begin } from '../lib.mjs';
 // Pełna obsługa kontrolerami i dłońmi w emulatorze gogli
 const V=(page,js,a)=>page.evaluate(js,a);
 export const setup=()=>{ const D=IWER_DEVICE; D.controlMode='programmatic'; const T=__port.world, P=T.player; const A=__port.app;
@@ -17,7 +18,7 @@ export const setup=()=>{ const D=IWER_DEVICE; D.controlMode='programmatic'; cons
 export default async ({page,shot,wait})=>{ await wait(1200); const hands=process.env.HANDS==='1'; await V(page,h=>{ IWER_DEVICE.controlMode='programmatic'; if(h) IWER_DEVICE.primaryInputMode='hand'; },hands);
  await page.click('#vr'); await wait(2500); await V(page,setup); const st=(n)=>V(page,n);
  console.log('tryb', await V(page,()=>[IWER_DEVICE.primaryInputMode,__port.input.pointers.map(p=>p.active).join()].join(' ')));
- await V(page,()=>X.click(X.paper(1224,900,200,600))); await wait(900); console.log('start',await V(page,()=>__port.app.playing));
+ await begin(page, 'england'); await wait(900); console.log('start',await V(page,()=>__port.app.playing));
  await V(page,()=>{__port.app.go('colony')}); await wait(900); 
  await V(page,async()=>{const a=X.paper(1680,1040,290,834);a[1]+=.05;await X.drag(a,X.paper(1680,1040,748,260))}); console.log('osadnik do ratusza',await V(page,()=>JSON.stringify(__port.app.g.people.filter(p=>p.job.b==='townhall').length))); await shot((hands?'h':'x')+'1');
  await V(page,()=>{__port.app.go('pier')}); await wait(900); await V(page,()=>X.click(X.paper(1050,1000,260,742))); await V(page,()=>X.drag(X.paper(1050,1000,150,900),X.paper(1050,1000,900,860),'right',12)); console.log('manifest',await V(page,()=>__port.app.g.ships[0].where)); await shot((hands?'h':'x')+'2');
