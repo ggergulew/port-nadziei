@@ -21,7 +21,7 @@ export const app = {
   refresh() { for (const v of this.views) v(); },
   save() { if (!this.playing) return; const old = store.get(KEY); if (old) store.set(BAK, old); store.set(KEY, R.encode(this.g)); },
   start(t: (R.Trip & { nation: Nation }) | null) {
-    const saved = t ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(1 + Math.floor(Math.random() * 1e6), t?.nation ?? 'england', t ?? undefined);
+    const saved = t ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(t?.seed ?? 1 + Math.floor(Math.random() * 1e6), t?.nation ?? 'england', t ?? undefined);
     this.menu = false; this.playing = false; this.refresh(); this.playing = true; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.refresh(); play('fanfare', 0.7); this.go('map');
   },
   /** Zapisuje grę i wraca do menu głównego. */

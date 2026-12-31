@@ -35,6 +35,7 @@ export function landings(region: RegionId): [number, number][] {
   }
   return (LAND[region] = out);
 }
+export const forget = (region: RegionId) => delete LAND[region];
 /** Najbliższe miejsce do lądowania. */
 export const landingNear = (region: RegionId, x: number, y: number) => landings(region).reduce((a, b) => (Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y) < Math.hypot(a[0] + 0.5 - x, a[1] + 0.5 - y) ? b : a));
 export function makeMap(seed: number, region: RegionId, port: [number, number]): { tiles: Tile[]; port: [number, number]; villages: Village[] } {
