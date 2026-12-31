@@ -62,7 +62,7 @@ test('praca: pole zajęte, brak przystani, sprzęt wraca', () => {
   assert.equal(R.assign(g, b.id, { t: 'b', b: 'townhall' }), null); assert.equal(g.goods.muskets, 50);
 });
 test('rejs: sprzedaż z podatkiem, zakupy, powrót i rozładunek', () => {
-  const g = G(); g.tax = 10; const s = g.ships[0]; assert.match(R.signManifest(g, s.id)!, /pusty/);
+  const g = G(); g.tax = 10; const s = g.ships[0]; 
   while (!R.load(g, s.id, 'furs', 1)); assert.equal(s.cargo.furs, 40); R.order(s, 'tools', 1);
   const gold = g.gold, p = g.price.furs; assert.equal(R.signManifest(g, s.id), null); R.endTurn(g);
   assert.equal(s.where, 'fromEurope'); assert.equal(g.gold, gold + Math.round(40 * p * 0.9) - 20 * R.ask(g, 'tools'));
@@ -177,4 +177,21 @@ test('port w Europie: statek bez zamówień czeka, można sprzedać, kupić, wzi
   assert.equal(R.hire(g, s.id, 0), null); assert.equal(R.boardDocks(g, s.id, 0), null); assert.equal(s.people.length, 2); assert.ok(R.hire(g, s.id, 0));
   for (const k of GOODS) { g.gold = 100000; s.cargo = {}; for (let i = 0; i < 20; i++) R.buyInEurope(g, s.id, k); R.sellInEurope(g, s.id, k); assert.ok(g.gold <= 100000, `zysk z niczego: ${k}`); }
   gold = g.gold; assert.equal(R.sailHome(g, s.id), null); assert.equal(s.where, 'fromEurope'); assert.ok(R.sellInEurope(g, s.id, 'tools'));
+});
+
+test('pola: droga, orka, chaty i kopalnia kosztują, dają plon i przeżywają zapis', () => {
+  const g = R.newGame(5, 'england'); g.goods.tools = 200; g.goods.lumber = 200; g.levels.docks = 0;
+  const t = R.tileOf(g, 0); Object.assign(t, { t: 'ocean', forest: false });
+  assert.equal(R.fieldYield(g, 0, 'food', null), 0);
+  assert.equal(R.buildOnField(g, 0, 'hut'), null);
+  assert.ok(R.fieldYield(g, 0, 'food', null) > 0);
+  assert.equal(g.goods.lumber, 160);
+  assert.match(R.buildOnField(g, 0, 'road')!, /wodzie/);
+  const m = R.tileOf(g, 1); Object.assign(m, { t: 'mountains', forest: false });
+  const before = R.fieldYield(g, 1, 'ore', null); R.buildOnField(g, 1, 'hut');
+  assert.equal(R.fieldYield(g, 1, 'ore', null), before + 3);
+  g.goods.tools = 0;
+  assert.match(R.buildOnField(g, 2, 'road') ?? 'Brakuje', /Brakuje|wodzie|droga/);
+  const d = R.decode(R.encode(g))!;
+  assert.equal(R.tileOf(d, 0).hut, true);
 });

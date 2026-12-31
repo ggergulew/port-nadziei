@@ -131,13 +131,32 @@ const solBonus = (g: Game) => (g.sol >= 100 ? 2 : g.sol >= 50 ? 1 : 0) - (folk(g
 export const rich = (region: RegionId, good: Good) => REGION[region].trade.toLowerCase().includes(GOOD[good].name.toLowerCase());
 /** Bogactwa, które naprawdę rosną na polach (sukna ani koni żadne pole nie daje). */
 export const riches = (region: RegionId) => GOODS.filter((k) => rich(region, k) && Object.values(TERRAIN).some((t) => t.open?.[k] || t.forest?.[k]));
+export type Work = 'road' | 'plow' | 'hut';
+export const WORK_COST: Record<Work, Partial<Record<Good, number>>> = { road: { tools: 20 }, plow: { tools: 20 }, hut: { lumber: 40, tools: 20 } };
+/** Nazwa i plony specjalnego budynku zależą od tego, na czym stoi. */
+export function hutSpec(t: Tile): { name: string; goods: Good[] } {
+  if (isSea(t)) return { name: 'Chata rybaka', goods: ['food'] };
+  if (t.forest) return { name: 'Chata drwala', goods: ['lumber'] };
+  return { name: 'Kopalnia', goods: ['ore', 'silver'] };
+}
+/** Droga, orka albo budynek na polu kolonii, opłacone z magazynu. */
+export function buildOnField(g: Game, i: number, kind: Work): string | null {
+  const t = tileOf(g, i), rock = t.t === 'hills' || t.t === 'mountains';
+  if (kind === 'road') { if (isSea(t)) return 'Drogi nie zbudujesz na wodzie'; if (t.road) return 'Tu już jest droga'; }
+  if (kind === 'plow') { if (isSea(t) || rock) return 'Tego nie da się zaorać'; if (t.forest) return 'Najpierw trzeba wykarczować las (pionier)'; if (t.plow) return 'To pole jest już zaorane'; }
+  if (kind === 'hut') { if (!isSea(t) && !t.forest && !rock) return 'Chata stoi w lesie lub na wodzie, kopalnia w górach'; if (t.hut) return 'Tu już stoi budynek'; }
+  const cost = WORK_COST[kind];
+  for (const k of Object.keys(cost) as Good[]) if (g.goods[k] < cost[k]!) return `Brakuje: ${GOOD[k].name.toLowerCase()} (${cost[k]})`;
+  for (const k of Object.keys(cost) as Good[]) g.goods[k] -= cost[k]!;
+  t[kind] = true; log(g, kind === 'road' ? 'Zbudowano drogę.' : kind === 'plow' ? 'Zaorano pole.' : `Stanęła ${hutSpec(t).name.toLowerCase()}.`); return null;
+}
 export function fieldYield(g: Game, i: number, good: Good, skill: Skill | null): number {
   const t = tileOf(g, i), sea = isSea(t);
-  if (sea && g.levels.docks < 1) return 0;
+  if (sea && g.levels.docks < 1 && !t.hut) return 0;
   const base = (t.forest ? TERRAIN[t.t].forest : TERRAIN[t.t].open)?.[good] ?? 0;
   if (!base) return 0;
   const crop = ['food', 'sugar', 'tobacco', 'cotton'].includes(good) && !sea;
-  let q = base + (rich(g.region, good) ? 1 : 0) + (t.bonus ? 2 : 0) + (t.plow && crop ? 2 : 0) + (t.road && !crop && !sea ? 2 : 0);
+  let q = base + (rich(g.region, good) ? 1 : 0) + (t.bonus ? 2 : 0) + (t.plow && crop ? 2 : 0) + (t.road && !crop && !sea ? 2 : 0) + (t.hut && hutSpec(t).goods.includes(good) ? 3 : 0);
   const expert = sea ? skill === 'fisher' : skill === FIELD_SKILL[good];
   if (expert) q *= 2;
   if (good === 'furs' && has(g, 'hudson')) q *= 2;
@@ -263,8 +282,7 @@ export function signManifest(g: Game, shipId: number): string | null {
   const s = g.ships.find((q) => q.id === shipId); if (!s || !docked(g, s)) return 'Statek nie stoi przy molo';
   if (s.arrived) { unload(g, s); g.stats.manifests++; return null; }
   if (g.war) return 'Trwa wojna: porty Europy są zamknięte';
-  if (!bagSum(s.cargo) && !bagSum(s.orders.buy) && !s.orders.recruits.length && !s.orders.train && !g.docks.length) return 'Manifest jest pusty: załaduj towar albo złóż zamówienie';
-  ashore(g, s); s.col = g.cur; s.where = 'toEurope'; s.eta = 1; s.dest = null; g.stats.manifests++; log(g, `${s.name} odpływa do Europy.`); return null;
+  ashore(g, s); s.col = g.cur; s.where = 'toEurope'; s.eta = 1; s.dest = null; if (bagSum(s.cargo) || bagSum(s.orders.buy) || s.orders.recruits.length || s.orders.train) g.stats.manifests++; log(g, `${s.name} odpływa do Europy.`); return null;
 }
 /** Pasażerowie schodzą w porcie: nowi z Europy na plac, oddziały zostają oddziałami. */
 function ashore(g: Game, s: Ship) { const c = colAt(g, s.x, s.y); if (!c) return; for (const p of s.people) { if (p.job.t !== 'unit') p.job = { t: 'idle' }; p.x = c.port[0]; p.y = c.port[1]; p.col = c.id; p.dest = null; g.people.push(p); } s.people = []; }
@@ -409,7 +427,7 @@ function walk(g: Game, p: Person, ev: Ev[]) {
 function improve(g: Game, p: Person, t: Tile, ev: Ev[]) {
   if (colAt(g, p.x, p.y)) return;
   let s = '';
-  if (t.forest && !t.road) { t.road = true; s = 'Pionierzy przecięli drogę przez las (+2).'; } else if (t.forest) { t.forest = false; g.cols[p.col].goods.lumber += 40; s = 'Pionierzy wykarczowali las: drewno +40.'; } else if (!t.plow && t.t !== 'hills' && t.t !== 'mountains') { t.plow = true; s = 'Pionierzy zaorali pole (+2 do plonów).'; } else if (!t.road) { t.road = true; s = 'Pionierzy zbudowali drogę.'; } else return;
+  if (t.forest && !t.road) { t.road = true; s = 'Pionierzy przecięli drogę przez las (+2).'; } else if (t.forest) { t.forest = false; t.hut = false; g.cols[p.col].goods.lumber += 40; s = 'Pionierzy wykarczowali las: drewno +40.'; } else if (!t.plow && t.t !== 'hills' && t.t !== 'mountains') { t.plow = true; s = 'Pionierzy zaorali pole (+2 do plonów).'; } else if (!t.road) { t.road = true; s = 'Pionierzy zbudowali drogę.'; } else return;
   p.work--; p.mp = 0; ev.push({ kind: 'good', text: s }); log(g, s); if (p.work <= 0) p.role = 'settler';
 }
 function rumor(g: Game, p: Person, ev: Ev[]) {
@@ -636,7 +654,7 @@ export interface Goal { text: string; /** Jak to zrobić, krok po kroku. */ how:
 export const GOALS: Goal[] = [
   { text: 'Daj pracę wolnemu osadnikowi', how: 'Na stole kolonii złap ludzika i przeciągnij na pole lub do warsztatu. Zacznij od żywności i drewna.', where: 'colony', done: (g) => g.stats.moved > 0 },
   { text: 'Odkryj nieznany ląd', how: 'Na stole mapy złap zwiadowcę i przeciągnij go w jasne pola. Ruiny dają złoto.', where: 'map', done: (g) => g.stats.explored > 0 },
-  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar i podpisz manifest piórem. Po roku statek czeka w porcie w Europie: popłyń tam i sprzedaj.', where: 'pier', done: (g) => g.stats.manifests > 0 },
+  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar i naciśnij „Wyślij do Europy”. Po roku statek czeka w porcie w Europie: popłyń tam i sprzedaj.', where: 'pier', done: (g) => g.stats.manifests > 0 },
   { text: 'Zakończ rok', how: 'Uderz w dzwonek przy stole mapy. Wtedy ludzie zbierają plony, a statki płyną do Europy i dalej.', where: 'map', done: (g) => g.turn > 1 },
   { text: 'Dobij targu z wysłannikiem', how: 'Co kilka lat do namiotu przychodzi wysłannik osady. Targuj się lub przyjmij ofertę.', where: 'tent', done: (g) => g.stats.deals > 0 },
   { text: 'Odeprzyj pierwszy najazd', how: 'Gdy wróg wpłynie do zatoki: proch, kula, stempel, potem celuj i przyłóż lont.', where: 'fort', done: (g) => g.stats.battles > 0 },
@@ -657,12 +675,12 @@ const TT = ['lane', 'ocean', 'plains', 'grass', 'prairie', 'savanna', 'marsh', '
 /** Pola mapy jako tekst: po dwa znaki na pole. */
 const packTiles = (ts: Tile[]) => ts.map((t) => { const n = TT.indexOf(t.t) * 64 + FL.reduce((a, k, i) => a + (t[k] ? 1 << i : 0), 0); return String.fromCharCode(48 + (n >> 5), 48 + (n & 31)); }).join('');
 const unpackTiles = (s: string): Tile[] => Array.from({ length: s.length / 2 }, (_, i) => { const n = (s.charCodeAt(i * 2) - 48) * 32 + s.charCodeAt(i * 2 + 1) - 48; return { t: TT[n >> 6], ...Object.fromEntries(FL.map((k, b) => [k, !!(n & (1 << b))])) } as unknown as Tile; });
-export function encode(g: Game) { store(g); return JSON.stringify({ ...g, tiles: packTiles(g.tiles) }); }
+export function encode(g: Game) { store(g); return JSON.stringify({ ...g, tiles: packTiles(g.tiles), huts: g.tiles.flatMap((t, i) => (t.hut ? [i] : [])) }); }
 export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v === 2) upscale(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
-    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); if (!g.rivals) { g.others = []; makeRivals(g); } g.braves ??= []; return g;
+    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; for (const i of o.huts ?? []) g.tiles[i].hut = true; delete (g as { huts?: number[] }).huts; relink(g); if (g.region === 'random') setWorld(g.seed); if (!g.rivals) { g.others = []; makeRivals(g); } g.braves ??= []; return g;
   } catch { return null; }
 }
 /** Zapis z mapy 64x50: każde pole staje się kwadratem 2x2, a otoczenie portów zostaje bez zmian, żeby praca na polach (numer w RING) się nie zmieniła. */

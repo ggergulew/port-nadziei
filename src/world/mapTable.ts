@@ -77,7 +77,7 @@ export class MapTable {
   }
   refresh() {
     const g = app.g; if (!g) return; if (g.cur !== this.cur) { this.cur = g.cur; if (!this.held) this.center(...g.port); }
-    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join() + g.rivals.map((r) => r.towns.map((t) => `${t.x}.${t.y}.${t.size}`).join()).join(';'); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
+    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join() + g.rivals.map((r) => r.towns.map((t) => `${t.x}.${t.y}.${t.size}`).join()).join(';'); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest + 32 * +!!t.hut); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
     const want = new Map<string, { kind: Kind; id: number; x: number; y: number; geo: BufferGeometry; ry: number; far?: boolean }>();
     for (const p of g.people) if (p.job.t === 'unit') want.set('u' + p.id, { kind: 'unit', id: p.id, x: p.x, y: p.y, geo: pawnGeo(p), ry: 0 });
     g.others.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('f' + i, { kind: 'foe', id: i, x: o.x, y: o.y, geo: foeGeo(NATION[g.rivals[o.side].nation].colors), ry: 0 }); });
@@ -110,6 +110,7 @@ export class MapTable {
       if (t.t === 'hills') for (const [dx, dz, q] of [[-0.025, -0.015, 0.032], [0.026, 0.012, 0.028]] as const) b.dome(q, cx + dx, top, cz + dz, '#b3984f', { s: [1, 0.7, 1] });
       if (t.t === 'marsh') for (let i = 0; i < 5; i++) b.box(0.004, 0.02, 0.004, cx + (r() - 0.5) * 0.09, top + 0.01, cz + (r() - 0.5) * 0.09, '#c9c27a');
       if (t.forest) for (let i = 0; i < 6; i++) { const q = 0.02 + r() * 0.007, px = cx + ((i % 3) - 1) * 0.038 + (r() - 0.5) * 0.014, pz = cz - 0.03 + Math.floor(i / 3) * 0.035 + (r() - 0.5) * 0.012; b.cone(q, 0.055, px, top + 0.034, pz, t.t === 'savanna' ? '#3f8a3a' : '#2f6b34', { n: 5, jit: 0.12 }); }
+      if (t.hut) { b.box(0.034, 0.022, 0.03, cx - 0.03, top + 0.011, cz + 0.025, '#c8975a', { jit: 0 }); b.box(0.042, 0.01, 0.038, cx - 0.03, top + 0.027, cz + 0.025, '#6e3f22', { jit: 0 }); }
       if (t.plow) for (let i = 0; i < 4; i++) b.box(0.1, 0.004, 0.009, cx, top + 0.002, cz - 0.04 + i * 0.026, '#7a5427', { jit: 0 }); if (t.road) b.box(0.018, 0.003, w, cx, top + 0.002, cz, '#d2b684', { ry: 0.5, jit: 0 });
       if (t.bonus && !t.forest && t.t !== 'mountains') b.icon('sun', 0.03, cx + 0.04, top + 0.002, cz - 0.04, { rx: -Math.PI / 2 }); if (t.rumor) { b.box(0.012, 0.045, 0.012, cx - 0.02, top + 0.022, cz, '#cfc6b0'); b.box(0.012, 0.03, 0.012, cx + 0.02, top + 0.015, cz, '#cfc6b0'); b.box(0.055, 0.01, 0.014, cx, top + 0.045, cz, '#ded6c2', { rz: -0.25 }); }
     }

@@ -31,3 +31,6 @@
 - **Ludy na mapie** (31.12.2026): z każdej pobliskiej osady ktoś krąży po okolicy i co kilka lat idzie do kolonii: przy dobrych stosunkach z darem, przy wrogich po towar (zastępuje dawne losowe zabieranie). Spotkanie w polu zmienia nastawienie. Atakować ich nie można.
 - **Port w Europie** (31.12.2026): statek bez zamówień w manifeście czeka w Europie. W porcie sprzedaje się ładunek, kupuje towar, zabiera kolonistów (trzech losowych do wynajęcia i darmowych imigrantów) i odsyła statek. Z zamówieniami albo na trasie automatycznej działa po staremu.
 - **Rycina miasta** (31.12.2026): warsztaty na stole kolonii to rysowane budynki na planie miasteczka. Niezbudowany to pusta działka, wyższy poziom dostaje przybudówkę. Przeciąganie ludzi bez zmian.
+- **Flagi i wybór państwa** (31.12.2026): flagi z przełomu XVI i XVII w. rysowane w `src/gfx/flags.ts` (Francja: lilie, Hiszpania: krzyż burgundzki, Niderlandy: pomarańcz-biel-błękit, Portugalia: tarcza z koroną). Na mapie świeci granica państwa, nie prostokąt.
+- **Karaiby** (31.12.2026): osobna, dwunasta kraina; małe wyspy dopisane w generatorze (`isles`, `dots`).
+- **Prace na polach** (31.12.2026): drogę, orkę i chatę (drwala, rybaka) lub kopalnię zleca się ze środka siatki pól, płacąc z magazynu; chata daje +3 (przed podwojeniem za fach), chata rybaka pozwala łowić bez przystani. Pionier działa jak dotąd.
