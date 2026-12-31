@@ -3,7 +3,7 @@ import { LANDS, type Geo, type NewId } from './lands';
 import * as MAPS from './maps';
 /** Krainy, do których można wypłynąć: mapa, miejsca lądowania, osady i różnice w zasadach. */
 import type { Good, Nation, Skill } from './data';
-export type RegionId = 'america' | 'central' | 'south' | 'africa' | 'mideast' | 'india' | 'china' | 'japan' | 'australia' | 'oceania';
+export type RegionId = 'america' | 'central' | 'south' | 'africa' | 'mideast' | 'india' | 'china' | 'japan' | 'australia' | 'oceania' | 'random';
 export type VillageDef = [name: string, tribe: string, wants: Good[], gives: Good, teaches: Skill, capital: boolean];
 export type Place = [name: string, x: number, y: number];
 export interface Region {
@@ -12,7 +12,7 @@ export interface Region {
   /** Znane miejsca do lądowania, pokazane na mapie wyprawy. */ places: Place[]; /** Nazwy kolejnych kolonii według okolicy. */ towns: Place[]; near: VillageDef[]; far: [x: number, y: number, d: VillageDef][];
 }
 /** Położenie geograficzne na siatce krainy; ramki są wspólne z generatorem tools/mapa/mapy.mjs. */
-const proj = (id: RegionId) => { const [lon0, lat0, lon1, lat1] = BOXES[id].box, dx = (lon1 - lon0) / 128, dy = (lat0 - lat1) / 100; return { dy, lat0, at: (lon: number, lat: number): [number, number] => [(lon - lon0) / dx, (lat0 - lat) / dy] }; };
+const proj = (id: keyof typeof BOXES) => { const [lon0, lat0, lon1, lat1] = BOXES[id].box, dx = (lon1 - lon0) / 128, dy = (lat0 - lat1) / 100; return { dy, lat0, at: (lon: number, lat: number): [number, number] => [(lon - lon0) / dx, (lat0 - lat) / dy] }; };
 const US = proj('america'), AFR = proj('africa'), IND = proj('india');
 const US_ = (n: string, lon: number, lat: number): Place => [n, ...US.at(lon, lat)], AF = (n: string, lon: number, lat: number): Place => [n, ...AFR.at(lon, lat)], IN = (n: string, lon: number, lat: number): Place => [n, ...IND.at(lon, lat)];
 const tile = (p: [number, number], d: VillageDef): [number, number, VillageDef] => [Math.floor(p[0]), Math.floor(p[1]), d];
@@ -24,6 +24,8 @@ function build(id: NewId): Region {
   return { ...rest, map: MAPS[id.toUpperCase() as Uppercase<NewId>], lat: (y) => p.lat0 - p.dy * y, places: places.map(at), towns: [...towns, ...places].map(at), far: far.map(([lon, lat, d]) => tile(p.at(lon, lat), d)) };
 }
 export const REGION: Record<RegionId, Region> = {
+  // mapę, miejsca i osady układa worldgen.setWorld(seed)
+  random: { name: 'Nowy Świat', to: 'w nieznane', voyage: 1, gold: 0, text: 'Nieznany ląd, za każdym razem inny. Żadna mapa go nie pokazuje.', trade: 'Jak los zdarzy', map: [], lat: () => 45, places: [], towns: [], near: [], far: [] },
   central: build('central'), south: build('south'), mideast: build('mideast'), china: build('china'), japan: build('japan'), australia: build('australia'), oceania: build('oceania'),
   america: {
     name: 'Ameryka Północna', to: 'do Ameryki Północnej', map: MAPS.AMERICA, voyage: 1, gold: 0, lat: (y) => US.lat0 - US.dy * y,
@@ -71,5 +73,5 @@ export const REGION: Record<RegionId, Region> = {
   },
 };
 /** Miejsce startu proponowane dla państwa. */
-export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { central: { england: 4, france: 5, spain: 0, dutch: 6, portugal: 1 }, south: { england: 1, france: 1, spain: 7, dutch: 0, portugal: 4 }, mideast: { england: 5, france: 0, spain: 1, dutch: 7, portugal: 5 }, china: { england: 5, france: 2, spain: 3, dutch: 4, portugal: 5 }, japan: { england: 3, france: 1, spain: 2, dutch: 0, portugal: 0 }, australia: { england: 0, france: 5, spain: 2, dutch: 3, portugal: 3 }, oceania: { england: 3, france: 2, spain: 0, dutch: 1, portugal: 4 }, america: { england: 3, france: 0, spain: 4, dutch: 2, portugal: 1 }, africa: { england: 5, france: 0, spain: 1, dutch: 4, portugal: 3 }, india: { england: 3, france: 4, spain: 7, dutch: 7, portugal: 1 } };
+export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { random: { england: 0, france: 1, spain: 2, dutch: 3, portugal: 4 }, central: { england: 4, france: 5, spain: 0, dutch: 6, portugal: 1 }, south: { england: 1, france: 1, spain: 7, dutch: 0, portugal: 4 }, mideast: { england: 5, france: 0, spain: 1, dutch: 7, portugal: 5 }, china: { england: 5, france: 2, spain: 3, dutch: 4, portugal: 5 }, japan: { england: 3, france: 1, spain: 2, dutch: 0, portugal: 0 }, australia: { england: 0, france: 5, spain: 2, dutch: 3, portugal: 3 }, oceania: { england: 3, france: 2, spain: 0, dutch: 1, portugal: 4 }, america: { england: 3, france: 0, spain: 4, dutch: 2, portugal: 1 }, africa: { england: 5, france: 0, spain: 1, dutch: 4, portugal: 3 }, india: { england: 3, france: 4, spain: 7, dutch: 7, portugal: 1 } };
 export const nearest = (l: Place[], x: number, y: number): [Place, number] => l.reduce<[Place, number]>((b, p) => { const d = Math.hypot(p[1] - x - 0.5, p[2] - y - 0.5); return d < b[1] ? [p, d] : b; }, [l[0], 1e9]);

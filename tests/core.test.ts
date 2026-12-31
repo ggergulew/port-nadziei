@@ -1,3 +1,4 @@
+import { setWorld } from '../src/core/worldgen';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
@@ -122,3 +123,12 @@ test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od
 });
 
 test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portugal'), es = R.newGame(1, 'spain'); assert.ok(pt.ships[0].mp > es.ships[0].mp); });
+
+test('losowy świat: ten sam seed daje tę samą mapę i zawsze da się w nim zacząć', () => {
+  for (let s = 1; s <= 30; s++) {
+    const w = setWorld(s), l = landings('random'); assert.ok(l.length >= 100, `seed ${s}: lądowisk ${l.length}`); assert.equal(w.places.length, 8); assert.equal(w.far.length >= 10, true, `seed ${s}: osad ${w.far.length}`);
+    const g = R.newGame(s, 'spain', { region: 'random', level: 1, land: l[s % l.length] }); assert.ok(g.villages.length >= 10, `seed ${s}: ${g.villages.length}`);
+    const map = w.map.join(''); setWorld(s + 1000); assert.notEqual(REGION.random.map.join(''), map);
+    const m = R.decode(R.encode(g))!; assert.equal(m.region, 'random'); assert.equal(REGION.random.map.join(''), map);
+  }
+});

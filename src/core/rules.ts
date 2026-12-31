@@ -1,6 +1,7 @@
 /** Zasady gry jako czyste funkcje na obiekcie Game. Funkcje rozkazów zwracają tekst błędu albo null. */
 import { BUILDING, BUILDINGS, FATHER, FATHERS, FIELD_SKILL, GOOD, GOODS, NAMES, NATION, ROLE, SHIP, SKILL, TERRAIN, TOWNS, type BuildingId, type FatherId, type Good, type Nation, type Role, type ShipType, type Skill } from './data';
 import { at, findPath, inside, isSea, landingNear, makeMap, RING, toLane } from './map';
+import { setWorld } from './worldgen';
 import { HOME_PLACE, nearest, REGION, type RegionId } from './regions';
 import { MAP_H, MAP_W, SAVE_VERSION, type Bag, type Colony, type Deal, type Level, type Ev, type Game, type Job, type Person, type Recruit, type Ship, type Tile, type Wagon } from './state';
 
@@ -42,7 +43,7 @@ export function canFound(g: Game, p: Person): string | null {
   return toLane(g.tiles, [p.x, p.y]) ? null : 'Stąd nie wypłynie się na ocean';
 }
 /** Nazwa od najbliższego historycznego miasta, a gdy żadne nie pasuje, kolejna z listy państwa. */
-const townName = (g: Game, x: number, y: number) => { const free = REGION[g.region].towns.filter((t) => g.cols.every((c) => c.name !== t[0])), [p, d] = nearest(free, x, y); return d < 9 ? p[0] : TOWNS[g.nation].find((n) => g.cols.every((c) => c.name !== n) && !REGION[g.region].towns.some((t) => t[0] === n)) ?? p[0]; };
+const townName = (g: Game, x: number, y: number) => { if (g.region === 'random') setWorld(g.seed); const free = REGION[g.region].towns.filter((t) => g.cols.every((c) => c.name !== t[0])), [p, d] = nearest(free, x, y); return d < 9 ? p[0] : TOWNS[g.nation].find((n) => g.cols.every((c) => c.name !== n) && !REGION[g.region].towns.some((t) => t[0] === n)) ?? p[0]; };
 /** Zakłada kolonię i przenosi do niej gubernatora. */
 export function found(g: Game, id: number): string | null {
   const p = g.people.find((q) => q.id === id); if (!p) return 'Nie ma takiego osadnika'; const e = canFound(g, p); if (e) return e;
@@ -76,13 +77,14 @@ function recruit(g: Game): Recruit {
   return r < 0.5 ? { klass: 'free', skill: null, price: 240 } : r < 0.78 ? { klass: 'servant', skill: null, price: 180 } : { klass: 'criminal', skill: null, price: 130 };
 }
 /** Wyprawa: dokąd, na które pole wybrzeża i jak trudno. */
-export interface Trip { region: RegionId; land: [number, number]; level: Level }
+export interface Trip { region: RegionId; land: [number, number]; level: Level; /** Seed świata, gdy kraina jest losowa. */ seed?: number }
 export const homeTrip = (nation: Nation, region: RegionId = 'america'): Trip => { const p = REGION[region].places[HOME_PLACE[region][nation]]; return { region, land: landingNear(region, p[1], p[2]), level: 1 }; };
 export const LEVELS = [{ name: 'Łatwy', text: 'Więcej złota, niższe podatki, słabsze i rzadsze najazdy.' }, { name: 'Średni', text: 'Piraci zaglądają co kilkanaście lat.' }, { name: 'Trudny', text: 'Mniej złota, wyższe podatki, a wrogowie są silniejsi i atakują częściej.' }] as const;
 /** Przerwa do następnego najazdu zależnie od trudności. */
 const calm = (g: Game, a: number, b: number) => g.turn + Math.round(ri(g, a, b) * [1.5, 1, 0.7][g.level]);
 export function newGame(seed: number, nation: Nation, trip: Trip = homeTrip(nation)): Game {
-  const { region, level } = trip, { tiles, port, villages } = makeMap(seed, region, trip.land);
+  const { region, level } = trip; if (region === 'random') setWorld(seed);
+  const { tiles, port, villages } = makeMap(seed, region, trip.land);
   const zero = () => Object.fromEntries(GOODS.map((k) => [k, 0])) as Record<Good, number>;
   const first = newColony(0, 'Port Nadziei', port, { food: 80, lumber: 60, tools: 60, muskets: 50, trade: 60, furs: 40, sugar: 20 }); first.artillery = 1;
   const g: Game = {
@@ -620,7 +622,7 @@ export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v === 2) upscale(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
-    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); return g;
+    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); return g;
   } catch { return null; }
 }
 /** Zapis z mapy 64x50: każde pole staje się kwadratem 2x2, a otoczenie portów zostaje bez zmian, żeby praca na polach (numer w RING) się nie zmieniła. */
