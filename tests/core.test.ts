@@ -1,3 +1,5 @@
+import { notes, pitch, SONGS } from '../src/songs';
+import { setWorld } from '../src/core/worldgen';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
@@ -125,4 +127,20 @@ test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portug
 
 test('bogactwa krainy: z pola o 1 więcej', () => {
   assert.ok(R.rich('america', 'tobacco') && !R.rich('america', 'silver') && R.rich('mideast', 'silver'));
+});
+
+test('muzyka: nuty są poprawne, a takty zgadzają się z akordami', () => {
+  for (const s of SONGS) {
+    const l = notes(s); for (const [n, d] of l) { assert.ok(n === '-' || Number.isFinite(pitch(n)), n); assert.ok(d > 0); }
+    assert.equal(l.reduce((a, q) => a + q[1], 0), s.skip + s.chords.split(' ').length * s.bar);
+  }
+});
+
+test('losowy świat: ten sam seed daje tę samą mapę i zawsze da się w nim zacząć', () => {
+  for (let s = 1; s <= 30; s++) {
+    const w = setWorld(s), l = landings('random'); assert.ok(l.length >= 100, `seed ${s}: lądowisk ${l.length}`); assert.equal(w.places.length, 8); assert.equal(w.far.length >= 10, true, `seed ${s}: osad ${w.far.length}`);
+    const g = R.newGame(s, 'spain', { region: 'random', level: 1, land: l[s % l.length] }); assert.ok(g.villages.length >= 10, `seed ${s}: ${g.villages.length}`);
+    const map = w.map.join(''); setWorld(s + 1000); assert.notEqual(REGION.random.map.join(''), map);
+    const m = R.decode(R.encode(g))!; assert.equal(m.region, 'random'); assert.equal(REGION.random.map.join(''), map);
+  }
 });

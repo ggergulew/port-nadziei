@@ -4,6 +4,7 @@ import { app } from '../app';
 import { play } from '../audio';
 import type { Nation } from '../core/data';
 import { landingNear, landings } from '../core/map';
+import { setWorld } from '../core/worldgen';
 import { HOME_PLACE, nearest, REGION, type RegionId } from '../core/regions';
 import * as R from '../core/rules';
 import { MAP_H, MAP_W, type Level } from '../core/state';
@@ -24,7 +25,7 @@ const S = 12, DECK = [0, 0, -120] as const, CHUNK = 6, REACH = 2;
 const BOW = [0, -0.25, 0.25];
 const SPEEDS = [['Stój', 0], ['Wolno', 4], ['Pełne żagle', 10]] as const;
 
-type Trip = { nation: Nation; region: RegionId; level: Level };
+type Trip = { nation: Nation; region: RegionId; level: Level; seed?: number };
 const world = new Group(), chunks = new Map<number, Mesh>(), boat = new Group(), wheel = new Group(), hidden: [Object3D, number][] = [];
 const still = new Group();
 let trip: Trip | null = null, x = 0, y = 0, heading = 0, speed = 0, rudder = 0, held = false, spot: [number, number] | null = null, tick = 0, panel: Paper, panelRoot: Group, fog: Fog | null = null, seaAt = new Vector3();
@@ -115,7 +116,7 @@ export const voyage = {
   /** Gracz staje przy sterze. */
   stand() { goTo(DECK[0], DECK[1], DECK[2], 0, -0.32); },
   start(t: Trip) {
-    if (trip) end(); app.save(); app.saved = undefined; app.playing = false; app.menu = false; app.refresh(); trip = t; spot = null; tick = 0;
+    if (trip) end(); app.save(); app.saved = undefined; app.playing = false; app.menu = false; app.refresh(); trip = t.region === 'random' ? { ...t, seed: t.seed ?? 1 + Math.floor(Math.random() * 1e6) } : t; if (trip.seed) setWorld(trip.seed); spot = null; tick = 0;
     show(true); approach(goal().land, 10); draw(); this.stand(); play('whoosh', 0.5);
   },
   update(dt: number) {
