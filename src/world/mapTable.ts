@@ -77,7 +77,7 @@ export class MapTable {
   }
   refresh() {
     const g = app.g; if (!g) return; if (g.cur !== this.cur) { this.cur = g.cur; if (!this.held) this.center(...g.port); }
-    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join() + g.rivals.map((r) => r.towns.map((t) => `${t.x}.${t.y}.${t.size}`).join()).join(';'); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
+    let sig = `${g.seed},${ox},${oy},` + g.cols.map((c) => c.levels.fort).join() + g.rivals.map((r) => r.towns.map((t) => `${t.x}.${t.y}.${t.size}`).join()).join(';'); for (let y = oy; y < oy + VH; y++) for (let x = ox; x < ox + VW; x++) { const t = g.tiles[at(x, y)]; sig += String.fromCharCode(48 + +t.seen + 2 * +t.plow + 4 * +t.road + 8 * +t.rumor + 16 * +t.forest + 32 * +!!t.hut); } if (sig !== this.sig) { this.sig = sig; this.terrain(); } this.label();
     const want = new Map<string, { kind: Kind; id: number; x: number; y: number; geo: BufferGeometry; ry: number; far?: boolean }>();
     for (const p of g.people) if (p.job.t === 'unit') want.set('u' + p.id, { kind: 'unit', id: p.id, x: p.x, y: p.y, geo: pawnGeo(p), ry: 0 });
     g.others.forEach((o, i) => { if (g.tiles[at(o.x, o.y)].seen) want.set('f' + i, { kind: 'foe', id: i, x: o.x, y: o.y, geo: foeGeo(NATION[g.rivals[o.side].nation].colors), ry: 0 }); });

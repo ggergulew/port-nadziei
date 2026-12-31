@@ -282,7 +282,7 @@ export function signManifest(g: Game, shipId: number): string | null {
   const s = g.ships.find((q) => q.id === shipId); if (!s || !docked(g, s)) return 'Statek nie stoi przy molo';
   if (s.arrived) { unload(g, s); g.stats.manifests++; return null; }
   if (g.war) return 'Trwa wojna: porty Europy są zamknięte';
-  ashore(g, s); s.col = g.cur; s.where = 'toEurope'; s.eta = 1; s.dest = null; g.stats.manifests++; log(g, `${s.name} odpływa do Europy.`); return null;
+  ashore(g, s); s.col = g.cur; s.where = 'toEurope'; s.eta = 1; s.dest = null; if (bagSum(s.cargo) || bagSum(s.orders.buy) || s.orders.recruits.length || s.orders.train) g.stats.manifests++; log(g, `${s.name} odpływa do Europy.`); return null;
 }
 /** Pasażerowie schodzą w porcie: nowi z Europy na plac, oddziały zostają oddziałami. */
 function ashore(g: Game, s: Ship) { const c = colAt(g, s.x, s.y); if (!c) return; for (const p of s.people) { if (p.job.t !== 'unit') p.job = { t: 'idle' }; p.x = c.port[0]; p.y = c.port[1]; p.col = c.id; p.dest = null; g.people.push(p); } s.people = []; }
@@ -427,7 +427,7 @@ function walk(g: Game, p: Person, ev: Ev[]) {
 function improve(g: Game, p: Person, t: Tile, ev: Ev[]) {
   if (colAt(g, p.x, p.y)) return;
   let s = '';
-  if (t.forest && !t.road) { t.road = true; s = 'Pionierzy przecięli drogę przez las (+2).'; } else if (t.forest) { t.forest = false; g.cols[p.col].goods.lumber += 40; s = 'Pionierzy wykarczowali las: drewno +40.'; } else if (!t.plow && t.t !== 'hills' && t.t !== 'mountains') { t.plow = true; s = 'Pionierzy zaorali pole (+2 do plonów).'; } else if (!t.road) { t.road = true; s = 'Pionierzy zbudowali drogę.'; } else return;
+  if (t.forest && !t.road) { t.road = true; s = 'Pionierzy przecięli drogę przez las (+2).'; } else if (t.forest) { t.forest = false; t.hut = false; g.cols[p.col].goods.lumber += 40; s = 'Pionierzy wykarczowali las: drewno +40.'; } else if (!t.plow && t.t !== 'hills' && t.t !== 'mountains') { t.plow = true; s = 'Pionierzy zaorali pole (+2 do plonów).'; } else if (!t.road) { t.road = true; s = 'Pionierzy zbudowali drogę.'; } else return;
   p.work--; p.mp = 0; ev.push({ kind: 'good', text: s }); log(g, s); if (p.work <= 0) p.role = 'settler';
 }
 function rumor(g: Game, p: Person, ev: Ev[]) {

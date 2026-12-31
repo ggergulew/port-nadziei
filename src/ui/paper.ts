@@ -24,7 +24,7 @@ export class Paper implements Interactable {
   /** Punkt pióra w układzie kartki, gdy gracz pisze. */
   pen: { x: number; y: number } | null = null;
   /** Dymek wskazanego obszaru o własnym kształcie (np. państwo na mapie). */
-  lit: string | null = null;
+  lit: string | null = null; private litBy: Pointer | null = null;
   constructor(public w: number, public h: number, ppm = 900, public style: Style = 'parchment') {
     this.W = Math.round(w * ppm); this.H = Math.round(h * ppm); const cv = document.createElement('canvas'); cv.width = this.W; cv.height = this.H; this.c = cv.getContext('2d')!;
     this.bg = background(this.W, this.H, style); this.tex = new CanvasTexture(cv); this.tex.colorSpace = SRGBColorSpace; this.tex.anisotropy = 8;
@@ -58,9 +58,11 @@ export class Paper implements Interactable {
   private px(hit: Intersection): [number, number] { return [hit.uv!.x * this.W, (1 - hit.uv!.y) * this.H]; }
   private find(x: number, y: number) { for (let i = this.regions.length - 1; i >= 0; i--) { const r = this.regions[i]; if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!r.hit || r.hit(x, y))) return r; } return null; }
   tip(hit: Intersection) { if (!hit.uv) return null; return this.find(...this.px(hit))?.tip ?? null; }
-  onHover(hit: Intersection | null) {
+  onHover(hit: Intersection | null, p?: Pointer) {
+    // dwa kontrolery na jednej kartce nie mogą na zmianę przerysowywać mapy co klatkę
+    if (this.litBy && p !== this.litBy) return;
     let r = hit?.uv ? this.find(...this.px(hit)) : null; const lit = r?.hit ? r.tip ?? null : null;
-    if (lit !== this.lit) { this.lit = lit; this.redraw(); r = hit?.uv ? this.find(...this.px(hit)) : null; }
+    if (lit !== this.lit) { this.lit = lit; this.litBy = lit ? p ?? null : null; this.redraw(); r = hit?.uv ? this.find(...this.px(hit)) : null; }
     if (r === this.hover) return; this.hover = r; this.hl.visible = !!r && !r.hit;
     if (r && !r.hit) { this.hl.scale.set(r.w / this.W * this.w, r.h / this.H * this.h, 1); this.hl.position.x = ((r.x + r.w / 2) / this.W - 0.5) * this.w; this.hl.position.y = (0.5 - (r.y + r.h / 2) / this.H) * this.h; }
   }
