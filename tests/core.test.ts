@@ -145,3 +145,9 @@ test('losowy świat: ten sam seed daje tę samą mapę i zawsze da się w nim za
     const m = R.decode(R.encode(g))!; assert.equal(m.region, 'random'); assert.equal(REGION.random.map.join(''), map);
   }
 });
+
+test('cele: każdy ma wskazówkę, a droga do niepodległości liczy braki', () => {
+  const g = G(); assert.ok(R.GOALS.every((q) => q.how.length > 20)); assert.equal(R.currentGoal(g), R.GOALS[0]);
+  g.sol = 50; g.levels.fort = 2; assert.deepEqual(R.readiness(g).map(([, a, b]) => a >= b), [true, true, false]);
+  assert.equal(R.yearsLeft(g), R.LAST_TURN);
+});

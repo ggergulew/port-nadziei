@@ -580,6 +580,7 @@ export function endTurn(g: Game): Ev[] {
   if (g.raid && !g.raid.arrived) advanceRaid(g, ev);
   else if (!g.raid && g.war && g.turn >= g.war.next) spawnRaid(g, 'royal', 6 - g.war.waves, 2 + g.level + (4 - g.war.waves), ev);
   else if (!g.raid && !g.war && g.turn >= g.nextRaid) spawnRaid(g, 'pirates', Math.max(1, Math.min(4, 1 + Math.floor(g.turn / 16) + g.level - 1)), 1 + g.level + Math.floor(g.turn / 25), ev);
+  if (!g.war && (yearsLeft(g) === 40 || yearsLeft(g) === 20)) { const s = `Do końca kadencji ${yearsLeft(g)} lat. Niepodległość wymaga 50% zwolenników i mocnego portu.`; log(g, s); ev.push({ kind: 'father', text: s }); }
   if (g.turn > LAST_TURN && !g.war && !g.over) { g.over = 'retired'; ev.push({ kind: 'over', text: 'Kadencja gubernatora dobiegła końca.' }); }
   return ev;
 }
@@ -599,21 +600,24 @@ function advanceRaid(g: Game, ev: Ev[]) {
 export function score(g: Game) { const s = g.people.reduce((n, p) => n + (p.skill ? 4 : 2), 0) + Math.floor(g.gold / 200) + g.fathers.length * 5 + Math.floor(g.sol / 2) + g.stats.battles * 5 + (g.cols.length - 1) * 15; return g.over === 'won' ? s * 2 + Math.max(0, LAST_TURN - g.turn) * 2 : s; }
 
 // ------------------------------------------------------------------ cele samouczka
-export interface Goal { text: string; where: 'office' | 'pier' | 'tent' | 'fort' | 'store'; done: (g: Game) => boolean }
+export interface Goal { text: string; /** Jak to zrobić, krok po kroku. */ how: string; /** Miejsce, do którego prowadzi przycisk. */ where: 'map' | 'colony' | 'build' | 'congress' | 'pier' | 'tent' | 'fort'; done: (g: Game) => boolean }
 export const GOALS: Goal[] = [
-  { text: 'Stół kolonii: przeciągnij wolnego osadnika na pole lub do warsztatu', where: 'office', done: (g) => g.stats.moved > 0 },
-  { text: 'Stół mapy: przeciągnij zwiadowcę w nieznane', where: 'office', done: (g) => g.stats.explored > 0 },
-  { text: 'Molo: załaduj towar i podpisz manifest piórem', where: 'pier', done: (g) => g.stats.manifests > 0 },
-  { text: 'Gabinet: uderz w dzwon, by zakończyć rok', where: 'office', done: (g) => g.turn > 1 },
-  { text: 'Namiot: dobij targu z wysłannikiem', where: 'tent', done: (g) => g.stats.deals > 0 },
-  { text: 'Fort: odeprzyj pierwszy najazd', where: 'fort', done: (g) => g.stats.battles > 0 },
-  { text: 'Gabinet: ukończ dowolny budynek', where: 'office', done: (g) => g.stats.built > 0 },
-  { text: 'Załóż drugą kolonię: wyślij osadnika przez bramę, pieszo albo statkiem', where: 'office', done: (g) => g.cols.length > 1 },
-  { text: 'Ratusz: zdobądź pierwszego ojca założyciela', where: 'office', done: (g) => g.fathers.length > 0 },
-  { text: 'Osiągnij 50% zwolenników niepodległości', where: 'office', done: (g) => g.sol >= 50 },
-  { text: 'Kongres: podpisz Deklarację Niepodległości', where: 'office', done: (g) => !!g.war },
-  { text: 'Pokonaj cztery fale floty królewskiej', where: 'fort', done: (g) => g.over === 'won' },
+  { text: 'Daj pracę wolnemu osadnikowi', how: 'Na stole kolonii złap ludzika i przeciągnij na pole lub do warsztatu. Zacznij od żywności i drewna.', where: 'colony', done: (g) => g.stats.moved > 0 },
+  { text: 'Odkryj nieznany ląd', how: 'Na stole mapy złap zwiadowcę i przeciągnij go w jasne pola. Ruiny dają złoto.', where: 'map', done: (g) => g.stats.explored > 0 },
+  { text: 'Wyślij pierwszy ładunek', how: 'Na molo załaduj towar na statek i podpisz manifest piórem.', where: 'pier', done: (g) => g.stats.manifests > 0 },
+  { text: 'Zakończ rok', how: 'Uderz w dzwonek przy stole mapy. Wtedy ludzie zbierają plony, a statki płyną do Europy i dalej.', where: 'map', done: (g) => g.turn > 1 },
+  { text: 'Dobij targu z wysłannikiem', how: 'Co kilka lat do namiotu przychodzi wysłannik osady. Targuj się lub przyjmij ofertę.', where: 'tent', done: (g) => g.stats.deals > 0 },
+  { text: 'Odeprzyj pierwszy najazd', how: 'Gdy wróg wpłynie do zatoki: proch, kula, stempel, potem celuj i przyłóż lont.', where: 'fort', done: (g) => g.stats.battles > 0 },
+  { text: 'Ukończ budynek', how: 'Na tablicy Budowa wybierz budynek. Cieśla zrobi młotki z drewna.', where: 'build', done: (g) => g.stats.built > 0 },
+  { text: 'Załóż drugą kolonię', how: 'Postaw osadnika w bramie, na mapie wyślij go na wybrzeże i naciśnij „Załóż kolonię tutaj” przed stołem.', where: 'colony', done: (g) => g.cols.length > 1 },
+  { text: 'Zdobądź ojca założyciela', how: 'Postaw ludzi w ratuszu. Ich dzwony przyciągną ojca, którego potem wybierzesz w Kongresie.', where: 'colony', done: (g) => g.fathers.length > 0 },
+  { text: 'Zbierz 50% zwolenników niepodległości', how: 'Więcej ludzi w ratuszu i Drukarnia. Odrzucone podatki też pomagają.', where: 'colony', done: (g) => g.sol >= 50 },
+  { text: 'Ogłoś niepodległość', how: 'W Kongresie podpisz Deklarację. Przedtem wzmocnij fort i kup działa na giełdzie, bo wojny nie da się cofnąć.', where: 'congress', done: (g) => !!g.war },
+  { text: 'Pokonaj cztery fale floty królewskiej', how: 'Broń portu z fortu. Trzy przegrane fale kończą wojnę.', where: 'fort', done: (g) => g.over === 'won' },
 ];
+/** Ile brakuje do niepodległości: pierwszy warunek jest konieczny, pozostałe to przygotowanie do wojny. */
+export const readiness = (g: Game): [name: string, have: number, need: number][] => [['Zwolennicy %', g.sol, 50], ['Fort, poziom', g.levels.fort, 2], ['Działa', g.artillery, 4]];
+export const yearsLeft = (g: Game) => Math.max(0, LAST_TURN - g.turn + 1);
 export const currentGoal = (g: Game) => GOALS.find((q) => !q.done(g)) ?? null;
 
 // ------------------------------------------------------------------ zapis

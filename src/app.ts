@@ -14,15 +14,21 @@ export const opts: { music: number; smooth: boolean; lift: number; snap: number;
 export const saveOpts = () => store.set(OPT, JSON.stringify(opts));
 export interface Note { text: string; kind: Ev['kind'] }
 export const app = {
-  world: null as unknown as World, g: null as unknown as Game, playing: false, battle: false, menu: true, spot: 'map' as SpotId, events: [] as Ev[], notes: [] as Note[],
+  world: null as unknown as World, g: null as unknown as Game, playing: false, battle: false, menu: true, spot: 'map' as SpotId, events: [] as Ev[], notes: [] as Note[], /** Najdalszy ogłoszony cel. */ goal: 0,
   views: [] as (() => void)[], onTurn: [] as ((ev: Ev[]) => void)[], onNew: [] as (() => void)[], /** Przesunięto mapę na stole. */ onPan: [] as (() => void)[],
   /** Zapisana gra do pokazania w menu, odczytana raz. */ saved: undefined as Game | null | undefined, peek(): Game | null { return (this.saved ??= R.decode(store.get(KEY)) ?? R.decode(store.get(BAK))); },
   hasSave: () => !!(R.decode(store.get(KEY)) ?? R.decode(store.get(BAK))),
-  refresh() { for (const v of this.views) v(); },
+  refresh() { if (this.playing) this.coach(); for (const v of this.views) v(); },
+  /** Mówi, że cel wykonany i co dalej. */
+  coach() {
+    const i = R.GOALS.findIndex((q) => !q.done(this.g));
+    if (i > this.goal) { this.goal = i; this.note(`Cel wykonany! Teraz: ${R.GOALS[i].text.toLowerCase()}.`, 'good'); }
+  },
   save() { if (!this.playing) return; const old = store.get(KEY); if (old) store.set(BAK, old); store.set(KEY, R.encode(this.g)); },
   start(t: (R.Trip & { nation: Nation }) | null) {
     const saved = t ? null : R.decode(store.get(KEY)) ?? R.decode(store.get(BAK)); this.g = saved ?? R.newGame(t?.seed ?? 1 + Math.floor(Math.random() * 1e6), t?.nation ?? 'england', t ?? undefined);
-    this.menu = false; this.playing = false; this.refresh(); this.playing = true; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.refresh(); play('fanfare', 0.7); this.go('map');
+    this.menu = false; this.playing = false; this.refresh(); this.playing = true; this.events = []; this.notes = []; for (const f of this.onNew) f(); this.save(); this.goal = Math.max(0, R.GOALS.findIndex((q) => !q.done(this.g))); this.refresh(); play('fanfare', 0.7); this.go('map');
+    const q = R.currentGoal(this.g); if (q && this.g.turn === 1) this.note(q.how);
   },
   /** Zapisuje grę i wraca do menu głównego. */
   quit() { if (this.battle) return; this.save(); this.saved = undefined; this.playing = false; this.notes = []; this.menu = false; this.refresh(); this.title(); this.menu = true; this.refresh(); },
