@@ -44,11 +44,11 @@ test('stary zapis z małą mapą przenosi dorobek na kontynent', () => {
 });
 test('zapis całego kontynentu jest mały', () => assert.ok(R.encode(G()).length < 80000));
 test('zapis z mapy 64x50 przechodzi na większą bez utraty pracy', () => {
-  const g = G(), old = JSON.parse(R.encode(g)), [px, py] = g.port; old.v = 2; old.tiles = '00'.repeat(64 * 50);
+  const g = G(), old = JSON.parse(R.encode(g)), [px, py] = g.port; old.v = 2; old.tiles = '0@'.repeat(64 * 50); // same pola z ruinami
   const half = [Math.floor(px / 2), Math.floor(py / 2)]; old.port = [...half]; old.cols[0].port = [...half];
   const m = R.decode(JSON.stringify(old))!; assert.equal(m.v, 3); assert.equal(m.tiles.length, MAP_W * MAP_H); assert.deepEqual(m.port, [half[0] * 2, half[1] * 2]); assert.equal(m.people.length, g.people.length);
   assert.deepEqual(m.people.map((p) => p.job), g.people.map((p) => p.job));
-  for (const [dx, dy] of RING) assert.ok(m.tiles[at(m.port[0] + dx, m.port[1] + dy)]);
+  const ruins = m.tiles.filter((t) => t.rumor).length; assert.ok(ruins >= 64 * 50 - 8 && ruins <= 64 * 50 + 8, `ruiny ${ruins}`);
 });
 test('praca: pole zajęte, brak przystani, sprzęt wraca', () => {
   const g = G(); const [a, b] = g.people.filter((p) => p.job.t === 'idle'); const used = g.people.find((p) => p.job.t === 'field')!;
