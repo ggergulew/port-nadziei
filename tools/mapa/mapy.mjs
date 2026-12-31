@@ -4,9 +4,11 @@ import fs from 'fs'; import { feature } from 'topojson-client';
 const world = JSON.parse(fs.readFileSync('node_modules/world-atlas/land-50m.json')), land = feature(world, world.objects.land);
 // wszystkie pierścienie razem z dziurami (Morze Kaspijskie): punkt jest na lądzie, gdy leży w nieparzystej ich liczbie
 const rings = (land.features ?? [land]).flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)).flat()
+  .map((q) => { // pierścień przecinający linię zmiany daty (Czukotka, Fidżi) trzeba rozwinąć, inaczej przecina w poprzek całą mapę; Antarktydę zostawiamy
+    if (Math.max(...q.map((v) => v[1])) < -60) return q; let prev = q[0][0]; return q.map(([x, y]) => { while (x - prev > 180) x -= 360; while (prev - x > 180) x += 360; prev = x; return [x, y]; }); })
   .map((p) => ({ p, b: [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))] }));
 const crosses = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, d] = p[i], [e, f] = p[j]; if ((d > y) !== (f > y) && x < ((e - a) * (y - d)) / (f - d) + a) c = !c; } return c; };
-const inLand = (lon, y) => { const x = ((lon + 540) % 360) - 180; let c = false; for (const { p, b } of rings) if (x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3] && crosses(p, x, y)) c = !c; return c; };
+const inLand = (lon, y) => { const x = ((lon + 540) % 360) - 180; let c = false; for (const { p, b } of rings) if (y >= b[2] && y <= b[3]) for (const q of [x - 360, x, x + 360]) if (q >= b[0] && q <= b[1] && crosses(p, q, y)) c = !c; return c; };
 
 const W = 128, H = 100;
 /** box: [zachód, północ, stopni na pole w poziomie i pionie] muszą zgadzać się z PROJ w src/core/regions.ts.
@@ -14,14 +16,16 @@ const W = 128, H = 100;
 const E = JSON.parse(fs.readFileSync(new URL('./krainy.json', import.meta.url)));
 const el = (lo, la, [a, b, rx, ry]) => ((lo - a) / rx) ** 2 + ((la - b) / ry) ** 2 < 1;
 const ridge = (lo, la, [w, ...pts]) => pts.slice(1).some(([x2, y2], i) => { const [x1, y1] = pts[i], dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((lo - x1) * dx + (la - y1) * dy) / (dx * dx + dy * dy))); return Math.hypot(lo - x1 - t * dx, la - y1 - t * dy) < w; });
-function grid({ box: [lon0, lat0, lon1, lat1], min = 5, mount = [], lakes = [], desert = [], jungle = [], steppe = [], marsh = [], ice = [] }) {
+function grid({ box: [lon0, lat0, lon1, lat1], min = 5, mount = [], lakes = [], desert = [], jungle = [], steppe = [], marsh = [], ice = [], isles = [], dots = [] }) {
   let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, dx = (lon1 - lon0) / W, dy = (lat0 - lat1) / H, rows = [];
   for (let y = 0; y < H; y++) {
     let row = '';
     for (let x = 0; x < W; x++) {
       let n = 0; for (const i of [0.2, 0.5, 0.8]) for (const j of [0.2, 0.5, 0.8]) if (inLand(lon0 + (x + i) * dx, lat0 - (y + j) * dy)) n++;
       const lo = lon0 + (x + 0.5) * dx, la = lat0 - (y + 0.5) * dy, any = (l) => l.some((e) => el(lo, la, e)), k = r(), a = Math.abs(la);
-      if (n < min || any(lakes)) row += '~';
+      // w ramkach isles mała wyspa zostaje już przy dwóch próbkach, a dots to wysepki mniejsze od pola
+      const small = isles.some(([w, s, e, t]) => lo > w && lo < e && la > s && la < t), dot = dots.some(([a, b]) => Math.abs(a - lo) <= dx / 2 && Math.abs(b - la) <= dy / 2);
+      if ((n < (small ? 2 : min) && !dot) || any(lakes)) row += '~';
       else if (mount.some((m) => ridge(lo, la, m))) row += k < 0.6 ? 'M' : 'h';
       else if (any(ice)) row += k < 0.8 ? 't' : 'M';
       else if (any(desert)) row += k < 0.85 ? 'd' : 'h';

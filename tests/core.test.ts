@@ -62,7 +62,7 @@ test('praca: pole zajęte, brak przystani, sprzęt wraca', () => {
   assert.equal(R.assign(g, b.id, { t: 'b', b: 'townhall' }), null); assert.equal(g.goods.muskets, 50);
 });
 test('rejs: sprzedaż z podatkiem, zakupy, powrót i rozładunek', () => {
-  const g = G(); g.tax = 10; const s = g.ships[0]; assert.match(R.signManifest(g, s.id)!, /pusty/);
+  const g = G(); g.tax = 10; const s = g.ships[0]; 
   while (!R.load(g, s.id, 'furs', 1)); assert.equal(s.cargo.furs, 40); R.order(s, 'tools', 1);
   const gold = g.gold, p = g.price.furs; assert.equal(R.signManifest(g, s.id), null); R.endTurn(g);
   assert.equal(s.where, 'fromEurope'); assert.equal(g.gold, gold + Math.round(40 * p * 0.9) - 20 * R.ask(g, 'tools'));

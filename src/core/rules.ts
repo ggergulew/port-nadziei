@@ -263,7 +263,6 @@ export function signManifest(g: Game, shipId: number): string | null {
   const s = g.ships.find((q) => q.id === shipId); if (!s || !docked(g, s)) return 'Statek nie stoi przy molo';
   if (s.arrived) { unload(g, s); g.stats.manifests++; return null; }
   if (g.war) return 'Trwa wojna: porty Europy są zamknięte';
-  if (!bagSum(s.cargo) && !bagSum(s.orders.buy) && !s.orders.recruits.length && !s.orders.train && !g.docks.length) return 'Manifest jest pusty: załaduj towar albo złóż zamówienie';
   ashore(g, s); s.col = g.cur; s.where = 'toEurope'; s.eta = 1; s.dest = null; g.stats.manifests++; log(g, `${s.name} odpływa do Europy.`); return null;
 }
 /** Pasażerowie schodzą w porcie: nowi z Europy na plac, oddziały zostają oddziałami. */
