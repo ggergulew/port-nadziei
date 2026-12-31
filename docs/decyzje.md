@@ -26,3 +26,4 @@
 - **Różnorodność krain** (31.12.2026): towary z karty krainy dają z pola o 1 więcej; wybrzeża z morza mają własne kolory i drzewa. Nowych towarów nie dodano.
 - **Muzyka** (prośba właściciela gry, 31.12.2026): klimat jak w dawnych grach kolonialnych. Nie kopiujemy ścieżki z cudzej gry. Cztery utwory po kolei: trzy własne i ludowe „Greensleeves” (domena publiczna), wszystkie syntezowane w kodzie (src/audio.ts, src/songs.ts).
 - **Nowy Świat: losowa mapa** (prośba właściciela gry, 31.12.2026). Jedenasty kierunek. Cały ląd, nazwy i osady wynikają z seeda gry (src/core/worldgen.ts), więc zapis go odtwarza. Bez ustawień wielkości lądu i klimatu.
+- **Prowadzenie gracza** (31.12.2026): kronika pokazuje bieżący cel z instrukcją i przyciskiem „Zaprowadź mnie”, a pod nim drogę do niepodległości i liczbę lat do końca kadencji. Wykonany cel ogłasza dymek. Zasady gry bez zmian.
