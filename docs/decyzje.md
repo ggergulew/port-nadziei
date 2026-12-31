@@ -22,3 +22,4 @@
 - **Portugalia jako piąte państwo** (prośba właściciela gry, 31.12.2026). Premia: statki mają o jeden ruch więcej w turze.
 - **Miejsce kolonii wybiera się ze statku** (prośba właściciela gry, 31.12.2026). Gracz stoi przy sterze, a świat przesuwa się wokół niego, bez kołysania kamery. To jedyny wyjątek od zasady, że nic się nie rusza samo. Komfort trzeba sprawdzić na goglach.
 - **Mapy 128 x 100** (prośba właściciela gry, 31.12.2026) zastępują 64 x 50. Ameryka Północna obejmuje Grenlandię. Ramki krain są w tools/mapa/krainy.json, generator to tools/mapa/mapy.mjs. Ruch: ląd x3, morze x5. Zapisy z mapy 64 x 50 są powiększane przy wczytaniu.
+- **Dziesięć kierunków** (prośba właściciela gry, 31.12.2026): Ameryka Północna, Środkowa, Południowa, Afryka, Bliski Wschód, Indie, Chiny, Japonia i Korea, Australia, Oceania. Wszędzie te same towary i zasady, w każdej krainie tylko handel z miejscowymi ludami o wymyślonych nazwach. Dane nowych krain: src/core/lands.ts.

@@ -3,7 +3,7 @@
 Etap 2 z 6: grywalny prototyp.
 
 ## Gotowe
-Menu główne. Wyprawa z mapy świata: państwo, kierunek (Ameryka Północna, Afryka, Indie), miejsce lądowania, trzy poziomy trudności.
+Menu główne. Wyprawa z mapy świata: państwo, jeden z dziesięciu kierunków świata, miejsce kolonii wybierane ze statku, trzy poziomy trudności.
 Kontynent Ameryki Północnej z wieloma koloniami, przewożenie osadników statkiem, wozy i statki między koloniami, najazdy na różne porty.
 Gabinet (mapa, stół kolonii, Kongres, giełda, kronika), molo z manifestem, magazyn, namiot z targowaniem, fort z działem, najazdy, wojna o niepodległość, zapis z kopią, menu i ustawienia.
 
