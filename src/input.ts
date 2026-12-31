@@ -25,6 +25,8 @@ export const input = { pointers: [] as Pointer[], world: null as unknown as Worl
 const UP = new Vector3(0, 1, 0), t1 = new Vector3(), t2 = new Vector3(), t3 = new Vector3(), Z = new Vector3(0, 0, -1), q1 = new Quaternion();
 let ring: Mesh, veil: Mesh, vign: Mesh, pending: Vector3 | null = null, pendingYaw: number | null = null, fadeT = 0, snapArmed = true, pitch0 = -0.12;
 
+/** Przyciemnienie brzegów widoku przy ruchu w goglach. */
+export const vignette = (on: boolean) => { vign.visible = on; };
 /** Teleport z krótkim zaciemnieniem. yaw podany = gracz ma patrzeć w tę stronę. */
 export function goTo(x: number, y: number, z: number, yaw?: number, pitch = -0.12) { pitch0 = pitch; pending = new Vector3(x, y, z); pendingYaw = yaw ?? null; fadeT = 0.0001; }
 function place(p: Vector3, yaw: number | null) {
