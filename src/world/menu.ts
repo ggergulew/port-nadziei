@@ -1,7 +1,7 @@
 /** Menu główne i ekran wyprawy: państwo na mapie Europy, kierunek na mapie świata. Miejsce kolonii wybiera się ze statku (voyage.ts). */
 import type { Group, Vector3 } from '@iwsdk/core';
 import { app, opts, saveOpts } from '../app';
-import { NATION, type Nation } from '../core/data';
+import { GOOD, NATION, type Nation } from '../core/data';
 import { REGION, REGIONS, type RegionId } from '../core/regions';
 import * as R from '../core/rules';
 import { type Level } from '../core/state';
@@ -50,10 +50,10 @@ export function buildMenu(framed: (p: Paper, x: number, y: number, z: number, ry
     steps(); map(40, 176, 940, 450, () => { c.fillStyle = SHORE; c.fill(paths.world); c.strokeStyle = EDGE; c.lineWidth = 1.5; c.stroke(paths.world); const home = HOME[nation]; if (ROUTE[region]) { c.setLineDash([12, 9]); c.strokeStyle = RED; c.lineWidth = 5; c.beginPath(); c.moveTo(...home); for (const q of ROUTE[region]) c.lineTo(...q); c.lineTo(...PIN[region]); c.stroke(); c.setLineDash([]); } flag(nation, home[0] - 20, home[1] - 14, 40); REGIONS.forEach((id, i) => pin(...PIN[id], String(i + 1), id === region, 21)); });
     const set = (id: RegionId) => () => { region = id; sure = false; draw(); }; for (const id of REGIONS) { const [x, y] = PIN[id]; me.region(40 + x - 24, 176 + y - 24, 48, 48, set(id), REGION[id].name); }
     const K = REGION[region]; me.text('Dokąd płyniesz?', 1200, 214, { size: 32, align: 'center', color: FADE }); me.text(K.name, 1200, 276, { size: 56, font: 'head', align: 'center', color: RED, max: 390, lines: 1 }); const y = me.text(K.text, 1010, 330, { size: 32, max: 390 }); me.text('Rejs powrotny z Europy: ' + (K.voyage === 1 ? 'rok' : 'dwa lata'), 1010, y + 14, { size: 29, bold: true, max: 390, lines: 1 });
-    REGIONS.forEach((id, i) => me.button(40 + (i % 5) * 190, 646 + Math.floor(i / 5) * 78, 182, 70, `${i + 1}. ${REGION[id].name.replace('Ameryka ', 'Am. ')}`, set(id), { on: id === region, size: 25, tip: `${REGION[id].trade}: z pola o 1 więcej` }));
+    REGIONS.forEach((id, i) => me.button(40 + (i % 5) * 190, 646 + Math.floor(i / 5) * 78, 182, 70, `${i + 1}. ${REGION[id].name.replace('Ameryka ', 'Am. ')}`, set(id), { on: id === region, size: 25, tip: `${REGION[id].trade}. Z pola o 1 więcej: ${R.riches(id).map((k) => GOOD[k].name.toLowerCase()).join(', ')}` }));
     me.button(40, 802, 562, 70, '11. Nowy Świat (losowa mapa)', set('random'), { on: region === 'random', size: 28 });
     me.text('Trudność', 1010, 540, { size: 32, bold: true, color: GOLD }); R.LEVELS.forEach((q, i) => me.button(1010 + i * 132, 556, 126, 58, q.name, () => { level = i as Level; sure = false; draw(); }, { on: level === i, size: 28 }));
-    const old = !app.playing && app.hasSave() || (app.playing && !app.g.over); if (sure) me.text('Zastąpi to zapisaną grę. Naciśnij jeszcze raz.', W / 2, 900, { size: 28, bold: true, align: 'center', color: RED }); me.button(1010, 822, 390, 84, sure ? 'Tak, wypływam!' : 'Wypłyń!', () => { if (old && !sure) { sure = true; draw(); return; } voyage.start({ nation, region, level }); }, { on: true, size: 40 }); me.text('Wybierz kierunek. Miejsce kolonii wskażesz ze statku.', 510, 908, { size: 30, align: 'center', color: FADE });
+    const old = !app.playing && app.hasSave() || (app.playing && !app.g.over); if (sure) me.text('Zastąpi to zapisaną grę. Naciśnij jeszcze raz.', W / 2, 900, { size: 28, bold: true, align: 'center', color: RED }); me.button(1010, 822, 390, 84, sure ? 'Tak, wypływam!' : 'Wypłyń!', () => { if (old && !sure) { sure = true; draw(); return; } voyage.start({ nation, region, level }); }, { on: true, size: 40 }); if (!sure) me.text('Wybierz kierunek. Miejsce kolonii wskażesz ze statku.', 510, 908, { size: 30, align: 'center', color: FADE });
   };
   const back = (t: string) => { me.title(t, 90, 72); me.button(W / 2 - 200, H - 112, 400, 84, 'Wróć', go('main'), { size: 42 }); };
   const options = () => {

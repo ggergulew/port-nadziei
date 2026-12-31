@@ -125,6 +125,8 @@ export const levelName = (g: Game, b: BuildingId) => BUILDING[b].levels[Math.max
 const solBonus = (g: Game) => (g.sol >= 100 ? 2 : g.sol >= 50 ? 1 : 0) - (folk(g).length * (1 - g.sol / 100) > 12 ? 1 : 0);
 /** Bogactwa krainy (napis `trade` z jej karty): te dają z pola o 1 więcej. */
 export const rich = (region: RegionId, good: Good) => REGION[region].trade.toLowerCase().includes(GOOD[good].name.toLowerCase());
+/** Bogactwa, które naprawdę rosną na polach (sukna ani koni żadne pole nie daje). */
+export const riches = (region: RegionId) => GOODS.filter((k) => rich(region, k) && Object.values(TERRAIN).some((t) => t.open?.[k] || t.forest?.[k]));
 export function fieldYield(g: Game, i: number, good: Good, skill: Skill | null): number {
   const t = tileOf(g, i), sea = isSea(t);
   if (sea && g.levels.docks < 1) return 0;

@@ -127,6 +127,7 @@ test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portug
 
 test('bogactwa krainy: z pola o 1 więcej', () => {
   assert.ok(R.rich('america', 'tobacco') && !R.rich('america', 'silver') && R.rich('mideast', 'silver'));
+  assert.deepEqual(R.riches('mideast'), ['silver']); setWorld(3); assert.equal(R.riches('random').length, 2);
 });
 
 test('muzyka: nuty są poprawne, a takty zgadzają się z akordami', () => {

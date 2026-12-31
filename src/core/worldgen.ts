@@ -42,6 +42,7 @@ export function setWorld(seed: number): Region {
   const names = [...mix(PLACES).slice(0, 8), ...mix(TOWNS)];
   const named: Place[] = spread.map(([x, y], i) => [names[i], x + 0.5, y + 0.5]);
   W.places = named.slice(0, 8); W.towns = named;
+  W.trade = mix(['Cukier', 'Tytoń', 'Bawełna', 'Futra', 'Ruda', 'Srebro']).slice(0, 2).join(', '); // bogactwa tego świata
   const lands = Object.values(LANDS), uniq = (l: VillageDef[]) => [...new Map(l.map((d) => [d[0], d])).values()];
   W.near = mix(uniq(lands.flatMap((l) => l.near))).slice(0, 3);
   const defs = mix(uniq(lands.flatMap((l) => l.far.map((f) => f[2])))), spots: [number, number][] = [];
