@@ -43,7 +43,7 @@ export const REGION: Record<RegionId, Region> = {
   },
   africa: {
     name: 'Afryka', to: 'do Afryki', map: MAPS.AFRICA, voyage: 1, gold: 100, lat: (y) => AFR.lat0 - AFR.dy * y,
-    text: 'Sawanny, dżungle i wielkie pustynie. W głębi lądu leżą bogate miasta kupców, którzy chętnie handlują srebrem.', trade: 'Srebro, bawełna, cukier',
+    text: 'Sawanny, dżungle i wielkie pustynie. W głębi bogate miasta kupców.', trade: 'Srebro, bawełna, cukier',
     places: [AF('Senegal', -16.5, 14.5), AF('Złote Wybrzeże', -1.5, 5.2), AF('Ujście Konga', 12.4, -6), AF('Angola', 13.4, -9), AF('Przylądek Dobrej Nadziei', 18.6, -33.5), AF('Natal', 31, -29.8), AF('Mozambik', 40.5, -15), AF('Mombasa', 39.6, -4)],
     towns: [AF('Saint-Louis', -16.5, 16), AF('Freetown', -13, 8.5), AF('Elmina', -1.4, 5.1), AF('Lagos', 3.4, 6.5), AF('Loango', 11.8, -4.6), AF('Luanda', 13.3, -8.8), AF('Kapsztad', 18.5, -33.9), AF('Port Natal', 31, -29.8), AF('Sofala', 34.7, -20), AF('Mozambik', 40.6, -15), AF('Mombasa', 39.6, -4), AF('Mogadiszu', 45.3, 2), AF('Tamatave', 49.4, -18)],
     near: [['Biały Baobab', 'Lud Baobabu', ['cloth', 'tools', 'trade'], 'cotton', 'cottonP', true], ['Trzy Palmy', 'Lud Baobabu', ['rum', 'trade', 'cloth'], 'sugar', 'sugarP', false], ['Czerwona Ziemia', 'Lud Sawanny', ['tools', 'horses', 'cloth'], 'silver', 'silverM', true]],
@@ -57,7 +57,7 @@ export const REGION: Record<RegionId, Region> = {
   },
   india: {
     name: 'Indie', to: 'do Indii', map: MAPS.INDIA, voyage: 2, gold: 300, lat: (y) => IND.lat0 - IND.dy * y,
-    text: 'Bogate miasta, tkaniny i cukier. Droga wiedzie dookoła Afryki, więc statek wraca z Europy o rok dłużej, ale na start masz więcej złota.', trade: 'Sukno, cukier, bawełna',
+    text: 'Bogate miasta, tkaniny i cukier. Daleka droga, ale na start masz więcej złota.', trade: 'Sukno, cukier, bawełna',
     places: [IN('Gudżarat', 72.5, 21.2), IN('Goa', 73.9, 15.5), IN('Malabar', 75.8, 11.2), IN('Madras', 80.2, 13), IN('Bengal', 88, 21.8), IN('Birma', 96, 16.7), IN('Syjam', 100.5, 13.6), IN('Malakka', 102.3, 2.3)],
     towns: [IN('Surat', 72.6, 21.2), IN('Bombaj', 72.9, 19), IN('Goa', 73.9, 15.5), IN('Kalikat', 75.8, 11.2), IN('Madras', 80.2, 13), IN('Masulipatam', 81.2, 16.2), IN('Kalkuta', 88.3, 22), IN('Kolombo', 79.9, 7), IN('Rangun', 96.2, 16.8), IN('Ayutthaya', 100.5, 13.7), IN('Malakka', 102.3, 2.3), IN('Aceh', 95.3, 5.5)],
     near: [['Ogród Lotosu', 'Lud Lotosu', ['silver', 'tools', 'coats'], 'cloth', 'weaver', true], ['Złota Kopuła', 'Lud Lotosu', ['silver', 'horses', 'muskets'], 'sugar', 'sugarP', false], ['Trzy Studnie', 'Lud Rzeki', ['tools', 'horses', 'rum'], 'cotton', 'cottonP', true]],
