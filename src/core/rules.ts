@@ -123,13 +123,17 @@ export const inPort = (g: Game, p: { x: number; y: number }) => p.x === g.port[0
 export const colonists = (g: Game) => g.people.filter((p) => (p.job.t === 'unit' ? inPort(g, p) : p.col === g.cur));
 export const levelName = (g: Game, b: BuildingId) => BUILDING[b].levels[Math.max(0, g.levels[b] - 1)].name;
 const solBonus = (g: Game) => (g.sol >= 100 ? 2 : g.sol >= 50 ? 1 : 0) - (folk(g).length * (1 - g.sol / 100) > 12 ? 1 : 0);
+/** Bogactwa krainy (napis `trade` z jej karty): te dają z pola o 1 więcej. */
+export const rich = (region: RegionId, good: Good) => REGION[region].trade.toLowerCase().includes(GOOD[good].name.toLowerCase());
+/** Bogactwa, które naprawdę rosną na polach (sukna ani koni żadne pole nie daje). */
+export const riches = (region: RegionId) => GOODS.filter((k) => rich(region, k) && Object.values(TERRAIN).some((t) => t.open?.[k] || t.forest?.[k]));
 export function fieldYield(g: Game, i: number, good: Good, skill: Skill | null): number {
   const t = tileOf(g, i), sea = isSea(t);
   if (sea && g.levels.docks < 1) return 0;
   const base = (t.forest ? TERRAIN[t.t].forest : TERRAIN[t.t].open)?.[good] ?? 0;
   if (!base) return 0;
   const crop = ['food', 'sugar', 'tobacco', 'cotton'].includes(good) && !sea;
-  let q = base + (t.bonus ? 2 : 0) + (t.plow && crop ? 2 : 0) + (t.road && !crop && !sea ? 2 : 0);
+  let q = base + (rich(g.region, good) ? 1 : 0) + (t.bonus ? 2 : 0) + (t.plow && crop ? 2 : 0) + (t.road && !crop && !sea ? 2 : 0);
   const expert = sea ? skill === 'fisher' : skill === FIELD_SKILL[good];
   if (expert) q *= 2;
   if (good === 'furs' && has(g, 'hudson')) q *= 2;
