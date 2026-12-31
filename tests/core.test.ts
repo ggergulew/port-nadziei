@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
 import * as R from '../src/core/rules';
 import { meetRival, rivalsYear } from '../src/core/rivals';
+import { nativesYear } from '../src/core/natives';
 import { REGION, REGIONS } from '../src/core/regions';
 import { at, findPath, isSea, landings, RING, toLane } from '../src/core/map';
 import { MAP_H, MAP_W, type Game, type Person } from '../src/core/state';
@@ -159,4 +160,11 @@ test('mocarstwa: trzy inne państwa, atak wywołuje wojnę, pokój kosztuje, sta
   const s = g.people.find((q) => q.job.t === 'idle')!; g.gold = 500; meetRival(g, s, t.x, t.y, []); if (r.towns.length) assert.ok(!r.war);
   g.rivals[1].war = true; const u = g.rivals[1].towns[0]; u.x = g.port[0]; u.y = g.port[1]; g.turn = 4; g.gold = 500; g.artillery = 0; const ev: any[] = []; rivalsYear(g, ev); assert.ok(ev.length); assert.equal(g.others.length, 0);
   const old = JSON.parse(R.encode(g)); delete old.rivals; delete old.others; assert.equal(R.decode(JSON.stringify(old))!.rivals.length, 3);
+});
+
+test('ludy: wysłani krążą przy osadzie, przyjaźni przynoszą dary, wrodzy zabierają', () => {
+  const g = G(); calm(g); assert.ok(g.braves.length); const b = g.braves[0], v = g.villages[b.v];
+  for (let i = 0; i < 5; i++) { g.turn = 1; v.mood = 50; nativesYear(g, []); assert.ok(Math.max(Math.abs(b.x - v.x), Math.abs(b.y - v.y)) <= 4 || b.going); }
+  const put = () => { b.going = true; [b.x, b.y] = g.port; }; let had = g.goods[v.gives]; put(); v.mood = 80; nativesYear(g, []); assert.ok(g.goods[v.gives] > had);
+  const sum = () => GOODS.reduce((n, k) => n + g.goods[k], 0); had = sum(); put(); v.mood = 10; nativesYear(g, []); assert.ok(sum() < had);
 });

@@ -2,6 +2,7 @@
 import { BUILDING, BUILDINGS, FATHER, FATHERS, FIELD_SKILL, GOOD, GOODS, NAMES, NATION, ROLE, SHIP, SKILL, TERRAIN, TOWNS, type BuildingId, type FatherId, type Good, type Nation, type Role, type ShipType, type Skill } from './data';
 import { at, findPath, inside, isSea, landingNear, makeMap, RING, toLane } from './map';
 import { setWorld } from './worldgen';
+import { braveAt, meetBrave, nativesYear, spawnBraves } from './natives';
 import { makeRivals, meetRival, rivalTownAt, rivalsYear } from './rivals';
 import { HOME_PLACE, nearest, REGION, type RegionId } from './regions';
 import { MAP_H, MAP_W, SAVE_VERSION, type Bag, type Colony, type Deal, type Level, type Ev, type Game, type Job, type Person, type Recruit, type Ship, type Tile, type Wagon } from './state';
@@ -94,12 +95,12 @@ export function newGame(seed: number, nation: Nation, trip: Trip = homeTrip(nati
     cols: [first], cur: 0, name: first.name, goods: first.goods, gold: [700, 400, 250][level] + REGION[region].gold, hammers: 0, build: 'fort', levels: first.levels, artillery: 1,
     price: Object.fromEntries(GOODS.map((k) => [k, GOOD[k].bid])) as Record<Good, number>, vol: zero(), tax: 0, localTax: 0, boycott: [], demand: null, nextTax: 11,
     export: first.export,
-    crosses: 0, immigrants: 0, rivals: [], others: [], docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: [12, 7, 5][level], war: null, over: null, log: [],
+    crosses: 0, immigrants: 0, rivals: [], others: [], braves: [], docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: [12, 7, 5][level], war: null, over: null, log: [],
     stats: { traded: 0, deals: 0, battles: 0, explored: 0, moved: 0, manifests: 0, built: 0 },
   };
   if (nation === 'france') villages.forEach((v) => (v.mood = 75));
   g.pool = [recruit(g), recruit(g), recruit(g)];
-  makeRivals(g);
+  makeRivals(g); spawnBraves(g);
   reveal(g, port[0], port[1], 4); g.stats.explored = 0;
   const lumberTile = RING.findIndex(([dx, dy]) => tiles[at(port[0] + dx, port[1] + dy)].forest);
   const best = RING.map(([dx, dy], i) => ({ i, f: i === lumberTile ? -1 : isSea(tileOf(g, i)) ? -1 : (TERRAIN[tileOf(g, i).t][tileOf(g, i).forest ? 'forest' : 'open']?.food ?? 0) })).sort((a, b) => b.f - a.f);
@@ -375,6 +376,7 @@ function walk(g: Game, p: Person, ev: Ev[]) {
     if (t.rumor) { t.rumor = false; rumor(g, p, ev); if (!g.people.includes(p)) return false; }
     const v = g.villages.find((q) => q.x === x && q.y === y); if (v) { visit(g, p, v.id, ev); return false; }
     if (meetRival(g, p, x, y, ev)) return false;
+    const br = braveAt(g, x, y); if (br) { meetBrave(g, p, br, ev); return false; }
     if (p.role === 'pioneer' && !p.dest) improve(g, p, t, ev);
     return true;
   });
@@ -572,7 +574,7 @@ export function endTurn(g: Game): Ev[] {
   rivalsYear(g, ev);
   // 9. sąsiedzi
   for (const v of g.villages) if (g.cols.some((c) => nearCol(g, v, c, 14))) mood(g, v.id, has(g, 'casas') ? 0.3 : g.people.length > 10 ? -0.8 : -0.3);
-  const angry = g.villages.find((v) => v.mood < 15); if (angry && rnd(g) < 0.25) { const k = GOODS.reduce((a, b) => (g.goods[b] > g.goods[a] ? b : a)); const n = Math.floor(g.goods[k] / 2); g.goods[k] -= n; angry.mood += 12; ev.push({ kind: 'bad', text: `${angry.tribe} zabiera z magazynu ${GOOD[k].name.toLowerCase()}: ${n}.` }); }
+  nativesYear(g, ev);
   // wysłannik czeka 2-3 lata, żeby zdążyć zejść do namiotu
   if (g.deal && g.turn >= g.nextEnvoy - 1) { const n = g.villages[g.deal.village].name; refuseDeal(g); ev.push({ kind: 'info', text: `Wysłannik osady ${n} nie doczekał się rozmowy i odszedł.` }); }
   if (!g.deal && g.turn >= g.nextEnvoy) { g.deal = makeDeal(g); g.nextEnvoy = g.turn + ri(g, 3, 5); if (g.deal) ev.push({ kind: 'envoy', text: `Wysłannik osady ${g.villages[g.deal.village].name} czeka w namiocie.` }); }
@@ -635,7 +637,7 @@ export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v === 2) upscale(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
-    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); if (!g.rivals) { g.others = []; makeRivals(g); } return g;
+    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); if (!g.rivals) { g.others = []; makeRivals(g); } g.braves ??= []; return g;
   } catch { return null; }
 }
 /** Zapis z mapy 64x50: każde pole staje się kwadratem 2x2, a otoczenie portów zostaje bez zmian, żeby praca na polach (numer w RING) się nie zmieniła. */
