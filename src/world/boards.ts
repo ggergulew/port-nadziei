@@ -13,7 +13,7 @@ import { buildMenu } from './menu';
 import { buildVoyage } from './voyage';
 import { SPOT } from './scenery';
 import { at, isSea } from '../core/map';
-import { MAP_W } from '../core/state';
+import { MAP_H, MAP_W } from '../core/state';
 const framed = (p: Paper, x: number, y: number, z: number, ry: number, o: { rx?: number; easel?: boolean } = {}) => { const r = new Group(); r.position.set(x, y, z); r.rotation.set(o.rx ?? 0, ry, 0, 'YXZ'); const b = new B(), w = p.w, h = p.h; for (const s of [-1, 1]) { b.box(w + 0.12, 0.06, 0.05, 0, s * (h / 2 + 0.03), -0.01, '#6b4024'); b.box(0.06, h + 0.06, 0.05, s * (w / 2 + 0.03), 0, -0.01, '#6b4024'); } b.box(w, h, 0.02, 0, 0, -0.02, '#3a2415'); if (o.easel) { b.box(0.05, y - 0.1, 0.05, -w * 0.38, -y / 2 - h * 0.1, -0.05, '#5b3a1e'); b.box(0.05, y - 0.1, 0.05, w * 0.38, -y / 2 - h * 0.1, -0.05, '#5b3a1e'); } r.add(b.mesh(false), p.mesh); app.world.scene.add(r); add(p); return r; };
 const on = () => app.playing && !app.menu;
 
@@ -32,10 +32,12 @@ export function buildBoards(jump: (x: number, y: number) => void) {
   // ---- mapa kontynentu za stołem: skok po mapie i podróż do innej kolonii
   const at0 = view, wm = new Paper(1.3, 1.26, 760); framed(wm, -2.05, 1.7, 5.12, 0, { rx: -0.06, easel: true });
   const SEA = '#7fb3c4', DIM = '#cdb688', LAND: Record<string, string> = { plains: '#b7b04c', grass: '#6fa83f', prairie: '#c9bb58', savanna: '#97b13f', marsh: '#6d8a5a', hills: '#a58a4a', mountains: '#8d857b', tundra: '#c3cbb8', desert: '#dcc07c', ocean: '#2f7fa8', lane: '#5fb0c4' };
+  // teren mapki trzymany na osobnym płótnie: przy przesuwaniu stołu maluje się tylko to, co się zmieniło
+  const land = document.createElement('canvas'), painted: string[] = []; land.width = MAP_W * 7; land.height = MAP_H * 7; const lc = land.getContext('2d')!;
   const drawWorld = () => wm.draw(() => {
     const g = app.g, c = wm.c, q = 7, x0 = (wm.W - MAP_W * q) / 2, y0 = 78; wm.text(REGION[g.region].name, wm.W / 2, 56, { size: 50, font: 'head', align: 'center', color: RED });
     // zarys kontynentu znany z mapy żeglarzy, szczegóły dopiero po odkryciu
-    g.tiles.forEach((t, i) => { const x = i % MAP_W, y = Math.floor(i / MAP_W), sea = isSea(t); c.fillStyle = t.seen ? (t.forest ? '#3f7a3a' : LAND[t.t]) : sea ? SEA : DIM; c.fillRect(x0 + x * q, y0 + y * q, q, q); });
+    g.tiles.forEach((t, i) => { const color = t.seen ? (t.forest ? '#3f7a3a' : LAND[t.t]) : isSea(t) ? SEA : DIM; if (painted[i] === color) return; lc.fillStyle = painted[i] = color; lc.fillRect((i % MAP_W) * q, Math.floor(i / MAP_W) * q, q, q); }); c.drawImage(land, x0, y0);
     for (const v of g.villages) if (g.tiles[at(v.x, v.y)].seen) { c.fillStyle = '#fff3d8'; c.beginPath(); c.arc(x0 + (v.x + 0.5) * q, y0 + (v.y + 0.5) * q, 5, 0, 7); c.fill(); c.strokeStyle = '#8e3d2c'; c.lineWidth = 3; c.stroke(); }
     const w = at0(); c.strokeStyle = '#ffe06a'; c.lineWidth = 5; c.strokeRect(x0 + w.x * q, y0 + w.y * q, w.w * q, w.h * q); for (const s of g.ships) if (s.where === 'map') wm.icon('flag', x0 + s.x * q - 6, y0 + s.y * q - 8, 26); if (g.raid) wm.icon('skull', x0 + g.raid.x * q - 9, y0 + g.raid.y * q - 9, 34);
     for (let j = 0; j < 10; j++) for (let i = 0; i < 16; i++) wm.region(x0 + i * 8 * q, y0 + j * 10 * q, 8 * q, 10 * q, () => { if (app.playing) { play('click'); jump(i * 8 + 4, j * 10 + 5); } });
