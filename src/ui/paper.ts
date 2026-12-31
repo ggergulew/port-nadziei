@@ -13,7 +13,7 @@ import { play } from '../audio';
 import type { Drag, Interactable, Pointer } from '../input';
 
 export const INK = '#2b1a0e', RED = '#9c2a1c', GREEN = '#3f6b22', FADE = '#7a6143', GOLD = '#a8741a';
-interface Region { x: number; y: number; w: number; h: number; fn: () => void; tip?: string }
+interface Region { x: number; y: number; w: number; h: number; fn: () => void; tip?: string; /** Kształt dokładniejszy niż prostokąt; taki obszar kartka podświetla sama przez `lit`. */ hit?: (x: number, y: number) => boolean }
 interface TextOpt { size?: number; align?: CanvasTextAlign; color?: string; bold?: boolean; max?: number; font?: 'body' | 'head'; lines?: number }
 export type Style = 'parchment' | 'wood' | 'slate';
 const HL = new MeshBasicMaterial({ color: '#ffcf4a', transparent: true, opacity: 0.28, depthWrite: false });
@@ -23,6 +23,8 @@ export class Paper implements Interactable {
   private signBox: { x: number; y: number; w: number; h: number; fn: () => void } | null = null; private strokes: [number, number][][] = []; private ink = 0; private last: (() => void) | null = null;
   /** Punkt pióra w układzie kartki, gdy gracz pisze. */
   pen: { x: number; y: number } | null = null;
+  /** Dymek wskazanego obszaru o własnym kształcie (np. państwo na mapie). */
+  lit: string | null = null;
   constructor(public w: number, public h: number, ppm = 900, public style: Style = 'parchment') {
     this.W = Math.round(w * ppm); this.H = Math.round(h * ppm); const cv = document.createElement('canvas'); cv.width = this.W; cv.height = this.H; this.c = cv.getContext('2d')!;
     this.bg = background(this.W, this.H, style); this.tex = new CanvasTexture(cv); this.tex.colorSpace = SRGBColorSpace; this.tex.anisotropy = 8;
@@ -50,15 +52,17 @@ export class Paper implements Interactable {
     this.text(label, x + w / 2 + (ic && label ? ic / 2 : 0), y + h / 2 + (o.size ?? 34) * 0.33, { size: o.size ?? 34, align: 'center', color: o.off ? '#cfc3ad' : '#fbeecb', bold: true, max: w - 20 - ic, lines: 1 });
     if (!o.off) this.region(x, y, w, h, fn, o.tip);
   }
-  region(x: number, y: number, w: number, h: number, fn: () => void, tip?: string) { this.regions.push({ x, y, w, h, fn, tip }); }
+  region(x: number, y: number, w: number, h: number, fn: () => void, tip?: string, hit?: Region['hit']) { this.regions.push({ x, y, w, h, fn, tip, hit }); }
   sign(x: number, y: number, w: number, h: number, label: string, fn: () => void) { const c = this.c; c.fillStyle = '#ffffff55'; c.fillRect(x, y, w, h); c.strokeStyle = RED; c.lineWidth = 3; c.setLineDash([12, 8]); c.strokeRect(x, y, w, h); c.setLineDash([]); this.line(x + 30, y + h * 0.72, x + w - 30, FADE); this.text(label, x + w / 2, y + h - 12, { size: Math.min(28, h * 0.2), align: 'center', color: FADE }); this.signBox = { x, y, w, h, fn }; }
   clearInk() { this.strokes = []; this.ink = 0; }
   private px(hit: Intersection): [number, number] { return [hit.uv!.x * this.W, (1 - hit.uv!.y) * this.H]; }
-  private find(x: number, y: number) { for (let i = this.regions.length - 1; i >= 0; i--) { const r = this.regions[i]; if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r; } return null; }
+  private find(x: number, y: number) { for (let i = this.regions.length - 1; i >= 0; i--) { const r = this.regions[i]; if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!r.hit || r.hit(x, y))) return r; } return null; }
   tip(hit: Intersection) { if (!hit.uv) return null; return this.find(...this.px(hit))?.tip ?? null; }
   onHover(hit: Intersection | null) {
-    const r = hit?.uv ? this.find(...this.px(hit)) : null; if (r === this.hover) return; this.hover = r; this.hl.visible = !!r;
-    if (r) { this.hl.scale.set(r.w / this.W * this.w, r.h / this.H * this.h, 1); this.hl.position.x = ((r.x + r.w / 2) / this.W - 0.5) * this.w; this.hl.position.y = (0.5 - (r.y + r.h / 2) / this.H) * this.h; }
+    let r = hit?.uv ? this.find(...this.px(hit)) : null; const lit = r?.hit ? r.tip ?? null : null;
+    if (lit !== this.lit) { this.lit = lit; this.redraw(); r = hit?.uv ? this.find(...this.px(hit)) : null; }
+    if (r === this.hover) return; this.hover = r; this.hl.visible = !!r && !r.hit;
+    if (r && !r.hit) { this.hl.scale.set(r.w / this.W * this.w, r.h / this.H * this.h, 1); this.hl.position.x = ((r.x + r.w / 2) / this.W - 0.5) * this.w; this.hl.position.y = (0.5 - (r.y + r.h / 2) / this.H) * this.h; }
   }
   onDown(hit: Intersection, ptr: Pointer): Drag | void {
     const [x, y] = this.px(hit), s = this.signBox;

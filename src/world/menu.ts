@@ -6,6 +6,7 @@ import { REGION, REGIONS, type RegionId } from '../core/regions';
 import * as R from '../core/rules';
 import { type Level } from '../core/state';
 import { setMusic } from '../audio';
+import { drawFlag } from '../gfx/flags';
 import { CAPITAL, COUNTRY, EUROPE, HOME, PIN, ROUTE, WORLD } from '../gfx/worldPaths';
 import { input } from '../input';
 import { FADE, GOLD, GREEN, INK, Paper, RED } from '../ui/paper';
@@ -27,7 +28,7 @@ export function buildMenu(framed: (p: Paper, x: number, y: number, z: number, ry
   const go = (p: Page) => () => { page = p; sure = false; draw(); };
   const place = () => { const s = app.playing ? SPOT[app.spot] : TITLE, a = s[3], d = xr ? 1.35 : 0.96; root.position.set(s[0] - Math.sin(a) * d, s[1] + (xr ? 1.52 : 1.6) + opts.lift * 0.5, s[2] - Math.cos(a) * d); root.rotation.set(-0.06, a, 0, 'YXZ'); };
   const map = (x: number, y: number, w: number, h: number, fn: () => void) => { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = SEA; c.fillRect(x, y, w, h); c.translate(x, y); fn(); c.restore(); c.strokeStyle = EDGE; c.lineWidth = 6; c.strokeRect(x, y, w, h); };
-  const flag = (n: Nation, x: number, y: number, w: number) => { const h = w * 0.6; NATION[n].colors.forEach((q, i) => { c.fillStyle = q; c.fillRect(x, y + i * h / 3, w, h / 3 + 0.5); }); if (n === 'england') { c.fillStyle = '#f4efe2'; c.fillRect(x, y, w, h); c.fillStyle = '#c8352b'; c.fillRect(x, y + h * 0.4, w, h * 0.2); c.fillRect(x + w / 2 - h * 0.1, y, h * 0.2, h); } c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(x, y, w, h); };
+  const flag = (n: Nation, x: number, y: number, w: number) => { drawFlag(c, n, x, y, w); c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(x, y, w, w * 0.6); };
   const pin = (x: number, y: number, s: string, on: boolean, r = 24) => { c.fillStyle = on ? RED : '#fff6df'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); if (s) me.text(s, x, y + r * 0.42, { size: r * 1.2, bold: true, align: 'center', color: on ? '#fff' : INK }); };
   const steps = () => { me.text('Nowa wyprawa', W / 2, 74, { size: 64, font: 'head', align: 'center', color: RED }); me.button(40, 24, 190, 64, '‹ Menu', go('main'), { size: 32, color: '#4a3a2a' }); ([['nation', `1. ${NATION[nation].name}`], ['world', `2. ${REGION[region].name}`]] as [Page, string][]).forEach(([p, s], i) => me.button(40 + i * 684, 104, 676, 56, s, go(p), { on: page === p, size: 32 })); };
 
@@ -39,10 +40,15 @@ export function buildMenu(framed: (p: Paper, x: number, y: number, z: number, ry
     me.text('Gogle: celuj promieniem i naciśnij spust albo złącz palce.', W / 2, H - 84, { size: 28, align: 'center', color: FADE }); me.text('Komputer: mysz wybiera, WASD chodzi, Shift biegnie, prawy przycisk rozgląda, Esc otwiera menu.', W / 2, H - 48, { size: 28, align: 'center', color: FADE });
   };
   const nations = () => {
-    steps(); map(40, 176, 760, 620, () => { c.fillStyle = SHORE; c.fill(paths.europe); c.strokeStyle = EDGE; c.lineWidth = 2; c.stroke(paths.europe); for (const n of Object.keys(NATION) as Nation[]) { c.fillStyle = NATION[n].colors[0]; c.globalAlpha = n === nation ? 0.95 : 0.5; c.fill(paths.country[n]); c.globalAlpha = 1; c.strokeStyle = n === nation ? '#fff3c4' : EDGE; c.lineWidth = n === nation ? 6 : 2; c.stroke(paths.country[n]); }
-      for (const n of Object.keys(NATION) as Nation[]) { const [x, y] = FLAG[n]; flag(n, x - 38, y - 40, 76); me.text(NATION[n].name, x, y + 38, { size: 32, bold: true, align: 'center', color: INK }); } });
-    const box: Record<Nation, [number, number, number, number]> = { france: [255, 262, 235, 185], spain: [236, 415, 150, 170], portugal: [40, 420, 194, 170], england: [225, 90, 135, 170], dutch: [372, 166, 180, 98] }; for (const n of Object.keys(box) as Nation[]) { const [x, y, w, h] = box[n]; me.region(40 + x, 176 + y, w, h, () => { nation = n; draw(); }); }
-    me.region(40 + 160, 176 + 415, 76, 20, () => { nation = 'spain'; draw(); }); // Galicja, nad polem Portugalii
+    steps(); map(40, 176, 760, 620, () => {
+      c.fillStyle = SHORE; c.fill(paths.europe); c.strokeStyle = EDGE; c.lineWidth = 2; c.stroke(paths.europe);
+      const all = Object.keys(NATION) as Nation[];
+      for (const n of all) { c.fillStyle = NATION[n].colors[0]; c.globalAlpha = n === nation ? 0.85 : me.lit === NATION[n].name ? 0.7 : 0.4; c.fill(paths.country[n]); c.globalAlpha = 1; c.strokeStyle = EDGE; c.lineWidth = 2; c.stroke(paths.country[n]); }
+      // granice wybranego i wskazanego państwa na wierzchu, żeby sąsiad ich nie przykrył
+      for (const n of all) { const sel = n === nation, over = me.lit === NATION[n].name; if (!sel && !over) continue; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 10; c.stroke(paths.country[n]); c.strokeStyle = over ? '#ffd23f' : '#fff3c4'; c.lineWidth = 6; c.stroke(paths.country[n]); }
+      for (const n of all) { const [x, y] = FLAG[n]; flag(n, x - 38, y - 40, 76); me.text(NATION[n].name, x, y + 38, { size: 32, bold: true, align: 'center', color: INK }); }
+    });
+    for (const n of Object.keys(NATION) as Nation[]) { const [fx, fy] = FLAG[n]; me.region(40, 176, 760, 620, () => { nation = n; draw(); }, NATION[n].name, (x, y) => c.isPointInPath(paths.country[n], x - 40, y - 176) || (Math.abs(x - 40 - fx) < 60 && y - 176 > fy - 45 && y - 176 < fy + 48)); }
     const N = NATION[nation]; me.text('Pod czyją flagą płyniesz?', 1115, 220, { size: 38, bold: true, align: 'center' }); flag(nation, 975, 260, 280); me.text(N.name, 1115, 510, { size: 76, font: 'head', align: 'center', color: RED }); me.text(N.king + ' daje ci statek i ludzi.', 1115, 560, { size: 32, align: 'center', color: FADE, max: 540 }); me.icon('sun', 850, 610, 56); me.text(N.bonus, 920, 646, { size: 34, bold: true, max: 470, color: GREEN });
     (Object.keys(NATION) as Nation[]).forEach((n, i) => me.button(840 + i * 113, 720, 108, 64, n === 'dutch' ? 'Niderl.' : n === 'portugal' ? 'Portug.' : NATION[n].name, () => { nation = n; draw(); }, { on: n === nation, size: 22, tip: NATION[n].name })); me.button(840, 822, 560, 84, 'Dalej: kierunek ›', go('world'), { on: true, size: 42 }); me.text('Kliknij państwo na mapie.', 420, 860, { size: 32, align: 'center', color: FADE });
   };

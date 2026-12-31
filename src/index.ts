@@ -1,4 +1,4 @@
-import { createSystem, VisibilityState, World } from '@iwsdk/core';
+import { createSystem, VisibilityState, World, CanvasTexture, SRGBColorSpace } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
 import { app } from './app';
 import * as R from './core/rules';
@@ -7,6 +7,7 @@ import { pauseAudio, play } from './audio';
 import { InputSystem, goTo, input } from './input';
 import { loadFonts } from './ui/paper';
 import { buildBoards } from './world/boards';
+import { drawFlag } from './gfx/flags';
 import { ColonyTable } from './world/colonyTable';
 import { buildFort } from './world/fort';
 import { MapTable } from './world/mapTable';
@@ -30,5 +31,8 @@ async function main() {
   boot.classList.add('gone'); const vr = document.getElementById('vr') as HTMLButtonElement; const ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false); if (ok) { vr.hidden = false; vr.onclick = () => world.launchXR(); }
   world.renderer.xr.addEventListener('sessionstart', () => { vr.hidden = true; const [a, b, c, d] = app.playing ? SPOT[app.spot] : TITLE; setTimeout(() => { if (voyage.active) return voyage.stand(); goTo(a, b, c, d); app.refresh(); }, 400); }); world.renderer.xr.addEventListener('sessionend', () => { vr.hidden = !ok; world.player.rotation.set(0, 0, 0); setTimeout(() => { if (voyage.active) voyage.stand(); app.refresh(); }, 100); });
 }
-function paintFlag(m: { map: any; needsUpdate: boolean; color: any }) { void import('./core/data').then(async ({ NATION }) => { const { CanvasTexture, SRGBColorSpace } = await import('@iwsdk/core'); const c = document.createElement('canvas'); c.width = 48; c.height = 30; const x = c.getContext('2d')!; NATION[app.g.nation].colors.forEach((q, i) => { x.fillStyle = q; x.fillRect(0, i * 10, 48, 10); }); m.map?.dispose(); m.map = new CanvasTexture(c); m.map.colorSpace = SRGBColorSpace; m.needsUpdate = true; }); }
+function paintFlag(m: { map: any; needsUpdate: boolean }) {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 150; drawFlag(c.getContext('2d')!, app.g.nation, 0, 0, 240, 150);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; m.map?.dispose(); m.map = t; m.needsUpdate = true;
+}
 main().catch((e) => { console.error(e); step('Nie udało się wczytać gry. Odśwież stronę.'); });
