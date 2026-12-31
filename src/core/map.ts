@@ -30,7 +30,7 @@ export function landings(region: RegionId): [number, number][] {
   const out: [number, number][] = [];
   for (let y = 1; y < MAP_H - 1; y++) for (let x = 3; x < MAP_W - 3; x++) {
     if (wet(x, y) || letter(region, x, y) === 'M') continue; const sea = RING.filter(([dx, dy]) => wet(x + dx, y + dy)).length; if (sea < 1 || sea > 5 || !RING.some(([dx, dy]) => ocean[at(x + dx, y + dy)])) continue;
-    const got: [number, number][] = []; let room = 0; for (let b = y - 9; b <= y + 9; b++) for (let a = x - 9; a <= x + 9; a++) if (inside(a, b) && dist([a, b], [x, y]) >= 3 && isle[at(a, b)] === isle[at(x, y)]) { room++; if (got.every((q) => dist(q, [a, b]) >= 3)) got.push([a, b]); }
+    const got: [number, number][] = []; let room = 0; for (let b = y - 9; b <= y + 9; b++) for (let a = x - 9; a <= x + 9; a++) if (inside(a, b) && dist([a, b], [x, y]) >= 4 && isle[at(a, b)] === isle[at(x, y)]) { room++; if (got.every((q) => dist(q, [a, b]) >= 4)) got.push([a, b]); }
     if (room >= 12 && got.length >= 3) out.push([x, y]);
   }
   return (LAND[region] = out);
@@ -53,7 +53,7 @@ export function makeMap(seed: number, region: RegionId, port: [number, number]):
   // jedno przejście wszerz zamiast szukania drogi do każdego pola z osobna
   const reach = new Set<number>([at(...port)]), queue: [number, number][] = [port]; for (let h = 0; h < queue.length; h++) for (const [dx, dy] of RING) { const x = queue[h][0] + dx, y = queue[h][1] + dy; if (inside(x, y) && dist([x, y], port) <= 12 && !reach.has(at(x, y)) && !isSea(tiles[at(x, y)])) { reach.add(at(x, y)); queue.push([x, y]); } }
   const spots = queue.filter((q) => dist(q, port) >= 4 && dist(q, port) <= 9);
-  for (const d of NEAR) { const free = spots.filter((s) => villages.every((v) => dist(s, [v.x, v.y]) >= 4)).sort((a, b) => dist(a, port) - dist(b, port)); const s = free[Math.floor(r() * Math.min(free.length, 12))] ?? spots.find((q) => villages.every((v) => v.x !== q[0] || v.y !== q[1]))!; settle(s[0], s[1], d); }
+  for (const d of NEAR) { const free = spots.filter((s) => villages.every((v) => dist(s, [v.x, v.y]) >= 4)).sort((a, b) => dist(a, port) - dist(b, port)); const s = free[Math.floor(r() * Math.min(free.length, 12))] ?? spots.find((q) => villages.every((v) => v.x !== q[0] || v.y !== q[1]))!; if (s) settle(s[0], s[1], d); }
   for (const [ax, ay, d] of FAR) { let s: [number, number] | null = null, q = 99; for (let y = ay - 5; y <= ay + 5; y++) for (let x = ax - 5; x <= ax + 5; x++) if (inside(x, y) && !isSea(tiles[at(x, y)]) && dist([x, y], port) > 5 && villages.every((v) => dist([x, y], [v.x, v.y]) > 2)) { const e = Math.hypot(x - ax, y - ay) + r() * 2; if (e < q) { q = e; s = [x, y]; } } if (s) settle(s[0], s[1], d); }
   return { tiles, port, villages };
 }

@@ -1,8 +1,9 @@
 import BOXES from '../../tools/mapa/krainy.json';
-import { AFRICA, AMERICA, INDIA } from './maps';
+import { LANDS, type Geo, type NewId } from './lands';
+import * as MAPS from './maps';
 /** Krainy, do których można wypłynąć: mapa, miejsca lądowania, osady i różnice w zasadach. */
 import type { Good, Nation, Skill } from './data';
-export type RegionId = 'america' | 'africa' | 'india';
+export type RegionId = 'america' | 'central' | 'south' | 'africa' | 'mideast' | 'india' | 'china' | 'japan' | 'australia' | 'oceania';
 export type VillageDef = [name: string, tribe: string, wants: Good[], gives: Good, teaches: Skill, capital: boolean];
 export type Place = [name: string, x: number, y: number];
 export interface Region {
@@ -16,10 +17,16 @@ const US = proj('america'), AFR = proj('africa'), IND = proj('india');
 const US_ = (n: string, lon: number, lat: number): Place => [n, ...US.at(lon, lat)], AF = (n: string, lon: number, lat: number): Place => [n, ...AFR.at(lon, lat)], IN = (n: string, lon: number, lat: number): Place => [n, ...IND.at(lon, lat)];
 const tile = (p: [number, number], d: VillageDef): [number, number, VillageDef] => [Math.floor(p[0]), Math.floor(p[1]), d];
 const us = (lon: number, lat: number, d: VillageDef) => tile(US.at(lon, lat), d), af = (lon: number, lat: number, d: VillageDef) => tile(AFR.at(lon, lat), d), ind = (lon: number, lat: number, d: VillageDef) => tile(IND.at(lon, lat), d);
-export const REGIONS: RegionId[] = ['america', 'africa', 'india'];
+export const REGIONS: RegionId[] = ['america', 'central', 'south', 'africa', 'mideast', 'india', 'china', 'japan', 'australia', 'oceania'];
+/** Kraina zapisana w lands.ts, przeliczona na pola. Znane miejsca są też nazwami kolonii. */
+function build(id: NewId): Region {
+  const { places, towns, far, ...rest } = LANDS[id], p = proj(id), at = ([n, lon, lat]: Geo): Place => [n, ...p.at(lon, lat)];
+  return { ...rest, map: MAPS[id.toUpperCase() as Uppercase<NewId>], lat: (y) => p.lat0 - p.dy * y, places: places.map(at), towns: [...towns, ...places].map(at), far: far.map(([lon, lat, d]) => tile(p.at(lon, lat), d)) };
+}
 export const REGION: Record<RegionId, Region> = {
+  central: build('central'), south: build('south'), mideast: build('mideast'), china: build('china'), japan: build('japan'), australia: build('australia'), oceania: build('oceania'),
   america: {
-    name: 'Ameryka Północna', to: 'do Ameryki Północnej', map: AMERICA, voyage: 1, gold: 0, lat: (y) => US.lat0 - US.dy * y,
+    name: 'Ameryka Północna', to: 'do Ameryki Północnej', map: MAPS.AMERICA, voyage: 1, gold: 0, lat: (y) => US.lat0 - US.dy * y,
     text: 'Wielkie lasy, prerie i jeziora jak morza. Blisko Europy, więc statki szybko wracają.', trade: 'Futra, tytoń, bawełna',
     places: [US_('Quebec', -71.2, 46.8), US_('Nowa Szkocja', -63.6, 45), US_('Nowy Jork', -74, 40.7), US_('Wirginia', -76.5, 37.2), US_('Floryda', -81.3, 29.9), US_('Nowy Orlean', -90, 30), US_('Meksyk', -96.3, 19.3), US_('Kalifornia', -122, 37.5), US_('Grenlandia', -51, 64.2)],
     towns: [US_('Quebec', -71.2, 46.8), US_('Halifax', -63.6, 44.6), US_('Boston', -71, 42.3), US_('Nowy Jork', -74, 40.7), US_('Jamestown', -76.8, 37.2), US_('Charles Town', -80, 32.8), US_('San Agustín', -81.3, 29.9), US_('Nowy Orlean', -90, 30), US_('Veracruz', -96.1, 19.2), US_('Hawana', -82.4, 23), US_('San Francisco', -122.4, 37.8), US_('San Diego', -117.2, 32.7), US_('Vancouver', -123, 49.3), US_('Sitka', -135.3, 57), US_('Godthåb', -51.7, 64.2)],
@@ -35,7 +42,7 @@ export const REGION: Record<RegionId, Region> = {
     ],
   },
   africa: {
-    name: 'Afryka', to: 'do Afryki', map: AFRICA, voyage: 1, gold: 100, lat: (y) => AFR.lat0 - AFR.dy * y,
+    name: 'Afryka', to: 'do Afryki', map: MAPS.AFRICA, voyage: 1, gold: 100, lat: (y) => AFR.lat0 - AFR.dy * y,
     text: 'Sawanny, dżungle i wielkie pustynie. W głębi lądu leżą bogate miasta kupców, którzy chętnie handlują srebrem.', trade: 'Srebro, bawełna, cukier',
     places: [AF('Senegal', -16.5, 14.5), AF('Złote Wybrzeże', -1.5, 5.2), AF('Ujście Konga', 12.4, -6), AF('Angola', 13.4, -9), AF('Przylądek Dobrej Nadziei', 18.6, -33.5), AF('Natal', 31, -29.8), AF('Mozambik', 40.5, -15), AF('Mombasa', 39.6, -4)],
     towns: [AF('Saint-Louis', -16.5, 16), AF('Freetown', -13, 8.5), AF('Elmina', -1.4, 5.1), AF('Lagos', 3.4, 6.5), AF('Loango', 11.8, -4.6), AF('Luanda', 13.3, -8.8), AF('Kapsztad', 18.5, -33.9), AF('Port Natal', 31, -29.8), AF('Sofala', 34.7, -20), AF('Mozambik', 40.6, -15), AF('Mombasa', 39.6, -4), AF('Mogadiszu', 45.3, 2), AF('Tamatave', 49.4, -18)],
@@ -49,7 +56,7 @@ export const REGION: Record<RegionId, Region> = {
     ],
   },
   india: {
-    name: 'Indie', to: 'do Indii', map: INDIA, voyage: 2, gold: 300, lat: (y) => IND.lat0 - IND.dy * y,
+    name: 'Indie', to: 'do Indii', map: MAPS.INDIA, voyage: 2, gold: 300, lat: (y) => IND.lat0 - IND.dy * y,
     text: 'Bogate miasta, tkaniny i cukier. Droga wiedzie dookoła Afryki, więc statek wraca z Europy o rok dłużej, ale na start masz więcej złota.', trade: 'Sukno, cukier, bawełna',
     places: [IN('Gudżarat', 72.5, 21.2), IN('Goa', 73.9, 15.5), IN('Malabar', 75.8, 11.2), IN('Madras', 80.2, 13), IN('Bengal', 88, 21.8), IN('Birma', 96, 16.7), IN('Syjam', 100.5, 13.6), IN('Malakka', 102.3, 2.3)],
     towns: [IN('Surat', 72.6, 21.2), IN('Bombaj', 72.9, 19), IN('Goa', 73.9, 15.5), IN('Kalikat', 75.8, 11.2), IN('Madras', 80.2, 13), IN('Masulipatam', 81.2, 16.2), IN('Kalkuta', 88.3, 22), IN('Kolombo', 79.9, 7), IN('Rangun', 96.2, 16.8), IN('Ayutthaya', 100.5, 13.7), IN('Malakka', 102.3, 2.3), IN('Aceh', 95.3, 5.5)],
@@ -64,5 +71,5 @@ export const REGION: Record<RegionId, Region> = {
   },
 };
 /** Miejsce startu proponowane dla państwa. */
-export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { america: { england: 3, france: 0, spain: 4, dutch: 2, portugal: 1 }, africa: { england: 5, france: 0, spain: 1, dutch: 4, portugal: 3 }, india: { england: 3, france: 4, spain: 7, dutch: 7, portugal: 1 } };
+export const HOME_PLACE: Record<RegionId, Record<Nation, number>> = { central: { england: 4, france: 5, spain: 0, dutch: 6, portugal: 1 }, south: { england: 1, france: 1, spain: 7, dutch: 0, portugal: 4 }, mideast: { england: 5, france: 0, spain: 1, dutch: 7, portugal: 5 }, china: { england: 5, france: 2, spain: 3, dutch: 4, portugal: 5 }, japan: { england: 3, france: 1, spain: 2, dutch: 0, portugal: 0 }, australia: { england: 0, france: 5, spain: 2, dutch: 3, portugal: 3 }, oceania: { england: 3, france: 2, spain: 0, dutch: 1, portugal: 4 }, america: { england: 3, france: 0, spain: 4, dutch: 2, portugal: 1 }, africa: { england: 5, france: 0, spain: 1, dutch: 4, portugal: 3 }, india: { england: 3, france: 4, spain: 7, dutch: 7, portugal: 1 } };
 export const nearest = (l: Place[], x: number, y: number): [Place, number] => l.reduce<[Place, number]>((b, p) => { const d = Math.hypot(p[1] - x - 0.5, p[2] - y - 0.5); return d < b[1] ? [p, d] : b; }, [l[0], 1e9]);

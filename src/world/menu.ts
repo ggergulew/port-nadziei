@@ -6,14 +6,13 @@ import { REGION, REGIONS, type RegionId } from '../core/regions';
 import * as R from '../core/rules';
 import { type Level } from '../core/state';
 import { setMusic } from '../audio';
-import { CAPITAL, COUNTRY, EUROPE, HOME, ROUTE, WORLD } from '../gfx/worldPaths';
+import { CAPITAL, COUNTRY, EUROPE, HOME, PIN, ROUTE, WORLD } from '../gfx/worldPaths';
 import { input } from '../input';
 import { FADE, GOLD, GREEN, INK, Paper, RED } from '../ui/paper';
 import { SPOT, TITLE } from './scenery';
 import { voyage } from './voyage';
 
 const SEA = '#5f9fb5', SHORE = '#d9c28c', EDGE = '#7a4a26';
-const PIN: Record<RegionId, [number, number]> = { america: [252, 118], africa: [492, 246], india: [646, 196] }, AREA: Record<RegionId, [number, number, number, number]> = { america: [120, 40, 215, 165], africa: [392, 172, 172, 182], india: [578, 132, 150, 130] };
 /** Flagi na mapie Europy; Anglia i Niderlandy odsunięte, żeby podpisy się nie stykały. */
 const FLAG = { ...CAPITAL, england: [296, 176], dutch: [470, 214], portugal: [92, 505] } as Record<Nation, [number, number]>;
 type Page = 'main' | 'nation' | 'world' | 'opts' | 'help' | 'about';
@@ -48,10 +47,10 @@ export function buildMenu(framed: (p: Paper, x: number, y: number, z: number, ry
     (Object.keys(NATION) as Nation[]).forEach((n, i) => me.button(840 + i * 113, 720, 108, 64, n === 'dutch' ? 'Niderl.' : n === 'portugal' ? 'Portug.' : NATION[n].name, () => { nation = n; draw(); }, { on: n === nation, size: 22, tip: NATION[n].name })); me.button(840, 822, 560, 84, 'Dalej: kierunek ›', go('world'), { on: true, size: 42 }); me.text('Kliknij państwo na mapie.', 420, 860, { size: 32, align: 'center', color: FADE });
   };
   const world = () => {
-    steps(); map(40, 176, 940, 450, () => { c.fillStyle = SHORE; c.fill(paths.world); c.strokeStyle = EDGE; c.lineWidth = 1.5; c.stroke(paths.world); const home = HOME[nation]; for (const id of REGIONS) { const on = id === region; c.setLineDash([12, 9]); c.strokeStyle = on ? RED : '#4c4a4488'; c.lineWidth = on ? 5 : 3; c.beginPath(); c.moveTo(...home); for (const q of ROUTE[id]) c.lineTo(...q); c.lineTo(...PIN[id]); c.stroke(); } c.setLineDash([]); flag(nation, home[0] - 20, home[1] - 14, 40); REGIONS.forEach((id, i) => pin(...PIN[id], String(i + 1), id === region, 27)); });
-    const set = (id: RegionId) => () => { region = id; sure = false; draw(); }; for (const id of REGIONS) { const [x, y, w, h] = AREA[id]; me.region(40 + x, 176 + y, w, h, set(id)); }
+    steps(); map(40, 176, 940, 450, () => { c.fillStyle = SHORE; c.fill(paths.world); c.strokeStyle = EDGE; c.lineWidth = 1.5; c.stroke(paths.world); const home = HOME[nation]; c.setLineDash([12, 9]); c.strokeStyle = RED; c.lineWidth = 5; c.beginPath(); c.moveTo(...home); for (const q of ROUTE[region]) c.lineTo(...q); c.lineTo(...PIN[region]); c.stroke(); c.setLineDash([]); flag(nation, home[0] - 20, home[1] - 14, 40); REGIONS.forEach((id, i) => pin(...PIN[id], String(i + 1), id === region, 21)); });
+    const set = (id: RegionId) => () => { region = id; sure = false; draw(); }; for (const id of REGIONS) { const [x, y] = PIN[id]; me.region(40 + x - 24, 176 + y - 24, 48, 48, set(id), REGION[id].name); }
     const K = REGION[region]; me.text('Dokąd płyniesz?', 1200, 214, { size: 32, align: 'center', color: FADE }); me.text(K.name, 1200, 276, { size: 56, font: 'head', align: 'center', color: RED, max: 390, lines: 1 }); const y = me.text(K.text, 1010, 330, { size: 32, max: 390 }); me.text('Rejs powrotny z Europy: ' + (K.voyage === 1 ? 'rok' : 'dwa lata'), 1010, y + 14, { size: 29, bold: true, max: 390, lines: 1 });
-    REGIONS.forEach((id, i) => { const x = 40 + i * 316; me.button(x, 646, 308, 150, '', set(id), { on: id === region }); me.text(`${i + 1}. ${REGION[id].name}`, x + 154, 696, { size: 34, bold: true, align: 'center', color: '#fbeecb', max: 286, lines: 1 }); me.text(REGION[id].trade, x + 154, 744, { size: 26, align: 'center', color: '#f0dcae', max: 286, lines: 1 }); });
+    REGIONS.forEach((id, i) => me.button(40 + (i % 5) * 190, 646 + Math.floor(i / 5) * 78, 182, 70, `${i + 1}. ${REGION[id].name.replace('Ameryka ', 'Am. ')}`, set(id), { on: id === region, size: 25, tip: REGION[id].trade }));
     me.text('Trudność', 1010, 540, { size: 32, bold: true, color: GOLD }); R.LEVELS.forEach((q, i) => me.button(1010 + i * 132, 556, 126, 58, q.name, () => { level = i as Level; sure = false; draw(); }, { on: level === i, size: 28 }));
     const old = !app.playing && app.hasSave() || (app.playing && !app.g.over); if (sure) me.text('Zastąpi to zapisaną grę. Naciśnij jeszcze raz.', W / 2, 900, { size: 28, bold: true, align: 'center', color: RED }); me.button(1010, 822, 390, 84, sure ? 'Tak, wypływam!' : 'Wypłyń!', () => { if (old && !sure) { sure = true; draw(); return; } voyage.start({ nation, region, level }); }, { on: true, size: 40 }); me.text('Wybierz kierunek. Miejsce kolonii wskażesz ze statku.', 510, 860, { size: 30, align: 'center', color: FADE });
   };
