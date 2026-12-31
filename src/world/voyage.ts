@@ -1,5 +1,5 @@
 /** Rejs do brzegu: gracz stoi przy sterze, a to świat przesuwa się i obraca wokół statku. */
-import { Fog, Group, Mesh, Object3D, Plane, TorusGeometry, Vector3 } from '@iwsdk/core';
+import { CircleGeometry, Fog, Group, Mesh, MeshBasicMaterial, Object3D, Plane, TorusGeometry, Vector3 } from '@iwsdk/core';
 import { app } from '../app';
 import { play } from '../audio';
 import type { Nation } from '../core/data';
@@ -15,20 +15,22 @@ import { FADE, Paper, RED } from '../ui/paper';
 const TINT: Record<string, string> = { t: '#c9d0be', d: '#e2cb8e', r: '#cfc06a', p: '#b4b65a', g: '#7fa650', s: '#9db552', j: '#4d8a45', m: '#7d9a68', h: '#b0965a', M: '#8d8078' };
 const TREES: Record<string, number> = { j: 4, g: 2, p: 1, s: 1, m: 1, t: 1 };
 /** Pole mapy w metrach, pokład nad zatoką i promień widocznego wybrzeża w polach. */
-const S = 12, DECK = [0, 0, -120] as const, VIEW = 13;
+const S = 12, DECK = [0, 0, -120] as const, CHUNK = 6, REACH = 2;
+const BOW = [0, -0.25, 0.25];
 const SPEEDS = [['Stój', 0], ['Wolno', 4], ['Pełne żagle', 10]] as const;
 
 type Trip = { nation: Nation; region: RegionId; level: Level };
-const world = new Group(), coast = new Mesh(new B().build(), MAT), boat = new Group(), wheel = new Group(), hidden: Object3D[] = [];
+const world = new Group(), chunks = new Map<number, Mesh>(), boat = new Group(), wheel = new Group(), hidden: [Object3D, number][] = [];
 const still = new Group();
-let trip: Trip | null = null, x = 0, y = 0, heading = 0, speed = 0, rudder = 0, held = false, built: [number, number] = [-99, -99], spot: [number, number] | null = null, tick = 0, panel: Paper, panelRoot: Group, fog: Fog | null = null, seaAt = new Vector3();
+let trip: Trip | null = null, x = 0, y = 0, heading = 0, speed = 0, rudder = 0, held = false, spot: [number, number] | null = null, tick = 0, panel: Paper, panelRoot: Group, fog: Fog | null = null, seaAt = new Vector3();
 
 const letter = (a: number, b: number) => REGION[trip!.region].map[Math.floor(b)]?.[Math.floor(a)] ?? '~';
 const hash = (a: number, b: number, k: number) => (((a * 73856093) ^ (b * 19349663) ^ (k * 83492791)) >>> 0) % 1000 / 1000;
 
-function rebuild() {
-  const cx = Math.floor(x), cy = Math.floor(y), b = new B(); built = [cx, cy];
-  for (let j = cy - VIEW; j <= cy + VIEW; j++) for (let i = cx - VIEW; i <= cx + VIEW; i++) {
+/** Jeden kafel wybrzeża: CHUNK x CHUNK pól. */
+function chunk(cx: number, cy: number): Mesh {
+  const b = new B();
+  for (let j = cy * CHUNK; j < (cy + 1) * CHUNK; j++) for (let i = cx * CHUNK; i < (cx + 1) * CHUNK; i++) {
     const l = letter(i, j); if (l === '~') continue;
     const px = (i + 0.5) * S, pz = (j + 0.5) * S, top = -0.45 + hash(i, j, 1) * 0.3;
     b.box(S, top + 2, S, px, (top - 2) / 2, pz, TINT[l]);
@@ -36,7 +38,17 @@ function rebuild() {
     else if (l === 'h') b.cone(S * 0.6, 3 + hash(i, j, 2) * 3, px, top + 1.5, pz, '#9c8a55', { n: 6 });
     for (let k = 0; k < (TREES[l] ?? 0); k++) { const h = 2 + hash(i, j, k + 3) * 2.5; b.cone(1.1, h, px + (hash(i, j, k + 7) - 0.5) * S * 0.8, top + h / 2, pz + (hash(i, j, k + 11) - 0.5) * S * 0.8, l === 'j' ? '#2f6a34' : '#3f7a36', { n: 5 }); }
   }
-  coast.geometry.dispose(); coast.geometry = b.build();
+  const m = new Mesh(b.build(), MAT); world.add(m); return m;
+}
+const drop = (k: number) => { const m = chunks.get(k)!; m.geometry.dispose(); world.remove(m); chunks.delete(k); };
+/** Dokłada brakujące kafle wokół statku (najwyżej max naraz, żeby nie gubić klatek) i zwalnia dalekie. */
+function stream(max: number) {
+  const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
+  for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) {
+    const k = (cy + dy + 100) * 1000 + cx + dx + 100; if (!max || chunks.has(k)) continue;
+    chunks.set(k, chunk(cx + dx, cy + dy)); max--;
+  }
+  for (const k of chunks.keys()) if (Math.abs((k % 1000) - 100 - cx) > REACH + 1 || Math.abs(Math.floor(k / 1000) - 100 - cy) > REACH + 1) drop(k);
 }
 function deck() {
   const b = new B(), W = '#946539', D = '#5b3a1e';
@@ -62,30 +74,33 @@ function approach(land: [number, number], far: number) {
     let dry = 0; for (let t = 1; t < r - 1; t += 0.4) if (letter(tx + Math.sin(a) * t, ty - Math.cos(a) * t) !== '~') dry++;
     const e = Math.abs(far - r) + dry * 3; if (e < q) { q = e; best = [px, py]; }
   }
-  [x, y] = best; heading = Math.atan2(tx - x, y - ty); speed = 0; rudder = 0; rebuild(); pose();
+  [x, y] = best; heading = Math.atan2(tx - x, y - ty); speed = 0; rudder = 0; for (const k of chunks.keys()) drop(k); stream(99); pose();
 }
+/** Czy dziób i burty przy danym położeniu i kursie są na wodzie. Dziób sięga ~9 m przed gracza. */
+function clear(px: number, py: number, h: number) { const fx = Math.sin(h), fy = -Math.cos(h); for (const s of BOW) if (letter(px + fx * 0.75 - fy * s, py + fy * 0.75 + fx * s) !== '~') return false; return true; }
 const pose = () => { boat.rotation.y = heading; world.position.set(-x * S, 0, -y * S); };
 function draw() {
   panel.draw(() => {
     const W = panel.W, g = goal(), near = spot && nearest(REGION[trip!.region].places, ...spot);
     panel.text(REGION[trip!.region].name, W / 2, 62, { size: 48, font: 'head', align: 'center', color: RED, max: W - 40, lines: 1 });
-    panel.text(spot ? (near![1] < 3.5 ? near![0][0] : 'Dzikie wybrzeże') + ': można lądować.' : 'Płyń wzdłuż brzegu i wybierz miejsce.', W / 2, 112, { size: 30, align: 'center', color: FADE, max: W - 40, lines: 1 });
+    panel.text(spot ? (near![1] < 7 ? near![0][0] : 'Dzikie wybrzeże') + ': można lądować.' : 'Płyń wzdłuż brzegu i wybierz miejsce.', W / 2, 112, { size: 30, align: 'center', color: FADE, max: W - 40, lines: 1 });
     SPEEDS.forEach(([s, v], i) => panel.button(30 + i * 255, 140, 245, 72, s, () => { speed = v; draw(); }, { on: speed === v, size: 32 }));
     panel.button(30, 232, W - 60, 82, 'Załóż kolonię tutaj', found, { on: !!spot, off: !spot, size: 40 });
-    panel.button(30, 334, 500, 62, `Dopłyń od razu: ${g.name}`, () => { approach(g.land, 2); tick = 0; }, { size: 28 });
+    panel.button(30, 334, 500, 62, `Dopłyń od razu: ${g.name}`, () => { approach(g.land, 2); tick = 0; draw(); }, { size: 28 });
     panel.button(550, 334, W - 580, 62, '‹ Menu', abort, { size: 28 });
     panel.text('Ster: złap koło i przekręć (komputer: A i D).', W / 2, 432, { size: 24, align: 'center', color: FADE });
   });
 }
+/** Miasto znika przez warstwy, nie przez visible: port, fort i drogowskaz same ustawiają visible w trakcie gry. */
 function show(on: boolean) {
   const scene = app.world.scene;
   if (on) {
-    const keep = new Set<Object3D>([boat, panelRoot, ...input.pointers.flatMap((p) => [p.line, p.dot])]); for (let o: Object3D | null = app.world.player; o; o = o.parent) keep.add(o);
-    const walk = (o: Object3D) => { for (const c of o.children) { if ((c as any).isLight || c.userData.open || keep.has(c)) { if (keep.has(c) && c !== app.world.player && c.children.length && c !== boat && c !== panelRoot) walk(c); continue; } if (c.visible) { c.visible = false; hidden.push(c); } } };
+    const keep = new Set<Object3D>([boat, still, panelRoot, ...input.pointers.flatMap((p) => [p.line, p.dot])]), path = new Set<Object3D>(); for (let o: Object3D | null = app.world.player; o; o = o.parent) path.add(o);
+    const walk = (o: Object3D) => { for (const c of o.children) { if ((c as any).isLight || c.userData.open || keep.has(c) || c === app.world.player) continue; if (path.has(c)) { walk(c); continue; } c.traverse((q) => { hidden.push([q, q.layers.mask]); q.layers.mask = 0; }); } };
     walk(scene); fog = scene.fog as Fog; scene.fog = new Fog(fog.color, 60, 160);
     const sea = scene.getObjectByName('sea')!; seaAt.copy(sea.position); sea.position.z = DECK[2];
   } else {
-    for (const o of hidden.splice(0)) o.visible = true; if (fog) scene.fog = fog; scene.getObjectByName('sea')!.position.copy(seaAt);
+    for (const [o, mask] of hidden.splice(0)) o.layers.mask = mask; if (fog) scene.fog = fog; scene.getObjectByName('sea')!.position.copy(seaAt);
   }
   boat.visible = still.visible = panelRoot.visible = on;
 }
@@ -94,23 +109,22 @@ export const voyage = {
   /** Gracz staje przy sterze. */
   stand() { goTo(DECK[0], DECK[1], DECK[2], 0, -0.32); },
   start(t: Trip) {
-    app.save(); app.playing = false; app.menu = false; app.refresh(); trip = t; spot = null; tick = 0;
+    if (trip) end(); app.save(); app.saved = undefined; app.playing = false; app.menu = false; app.refresh(); trip = t; spot = null; tick = 0;
     show(true); approach(goal().land, 10); draw(); this.stand(); play('whoosh', 0.5);
   },
   update(dt: number) {
     if (!trip) return;
     const k = +input.keys.has('KeyD') - +input.keys.has('KeyA');
     if (k) rudder = Math.max(-1, Math.min(1, rudder + k * dt * 1.5)); else if (!held) rudder *= Math.max(0, 1 - dt * 2);
-    wheel.rotation.z = -rudder * 2.4; heading += rudder * dt * 0.25;
+    wheel.rotation.z = -rudder * 2.4;
+    const h = heading + rudder * dt * 0.25; if (clear(x, y, h) || !clear(x, y, heading)) heading = h;
     if (speed) {
-      const d = speed * dt / S, fx = Math.sin(heading), fy = -Math.cos(heading), nx = Math.max(0, Math.min(MAP_W - 0.01, x + fx * d)), ny = Math.max(0, Math.min(MAP_H - 0.01, y + fy * d));
-      // dziób sięga ~9 m przed gracza, burty ~3 m na boki
-      if ([0, -0.25, 0.25].some((s) => letter(nx + fx * 0.75 - fy * s, ny + fy * 0.75 + fx * s) !== '~')) { speed = 0; play('error'); draw(); } else { x = nx; y = ny; }
+      const d = speed * dt / S, nx = Math.max(0, Math.min(MAP_W - 0.01, x + Math.sin(heading) * d)), ny = Math.max(0, Math.min(MAP_H - 0.01, y - Math.cos(heading) * d));
+      if (clear(nx, ny, heading)) { x = nx; y = ny; } else { speed = 0; play('error'); draw(); }
     }
-    pose(); vignette((!!speed && Math.abs(rudder) > 0.1) && app.world.renderer.xr.isPresenting);
-    if (Math.hypot(x - built[0], y - built[1]) > 2.5) rebuild();
+    pose(); vignette(Math.abs(rudder) > 0.1 && app.world.renderer.xr.isPresenting); stream(1);
     if ((tick -= dt) > 0) return; tick = 0.25;
-    const near = landings(trip.region).reduce<[[number, number] | null, number]>((a, b) => { const d = Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y); return d < a[1] ? [b, d] : a; }, [null, 2.4])[0];
+    let near: [number, number] | null = null, best = 2.4; for (const b of landings(trip.region)) { const d = Math.hypot(b[0] + 0.5 - x, b[1] + 0.5 - y); if (d < best) { best = d; near = b; } }
     if (near !== spot) { spot = near; draw(); }
   },
 };
@@ -118,13 +132,15 @@ function end() { trip = null; speed = 0; held = false; vignette(false); show(fal
 function abort() { end(); app.title(); app.menu = true; app.refresh(); }
 function found() {
   if (!trip || !spot) return; const t = { ...trip, land: spot }, [p, d] = nearest(REGION[t.region].places, ...spot); end();
-  app.start(t); app.note(`Lądujesz: ${d < 3.5 ? p[0] : 'dzikie wybrzeże'}. Tu stanie Port Nadziei.`, 'ship');
+  app.start(t); app.note(`Lądujesz: ${d < 7 ? p[0] : 'dzikie wybrzeże'}. Tu stanie Port Nadziei.`, 'ship');
 }
 export function buildVoyage(framed: (p: Paper, x: number, y: number, z: number, ry: number, o?: { rx?: number }) => Group) {
-  helm(); world.add(coast); coast.frustumCulled = false; boat.add(world); // boat obraca, world przesuwa
+  helm(); boat.add(world); // boat obraca, world przesuwa
   boat.position.set(...DECK); still.position.set(...DECK); still.add(deck(), wheel); still.userData.open = true;
   app.world.scene.add(boat, still); panel = new Paper(0.9, 0.5, 900); panelRoot = framed(panel, -0.56, 1.22, DECK[2] - 1.15, 0.4, { rx: -0.2 }); panelRoot.scale.setScalar(0.8); panelRoot.visible = false; boat.visible = still.visible = false;
   const plane = new Plane(), at = new Vector3(), c = new Vector3();
   const angle = (ray: any) => { wheel.getWorldPosition(c); plane.setFromNormalAndCoplanarPoint(at.set(0, 0, 1), c); return ray.intersectPlane(plane, at) ? Math.atan2(at.y - c.y, at.x - c.x) : null; };
-  add({ obj: wheel, onDown: (_, p) => { let last = angle(p.ray.ray); held = true; return { move: (q) => { const a = angle(q.ray.ray); if (a === null || last === null) return; const d = Math.atan2(Math.sin(a - last), Math.cos(a - last)); last = a; rudder = Math.max(-1, Math.min(1, rudder - d / 2.4)); }, up: () => { held = false; } }; } });
+  // Grupa nie łapie promienia, więc chwyta się niewidoczną tarczę na kole
+  const grip = new Mesh(new CircleGeometry(0.47, 24), new MeshBasicMaterial({ visible: false })); grip.position.z = 0.05; wheel.add(grip);
+  add({ obj: grip, near: 0.45, onDown: (_, p) => { let last = angle(p.ray.ray); held = true; return { move: (q) => { const a = angle(q.ray.ray); if (a === null || last === null) return; const d = Math.atan2(Math.sin(a - last), Math.cos(a - last)); last = a; rudder = Math.max(-1, Math.min(1, rudder - d / 2.4)); }, up: () => { held = false; } }; } });
 }

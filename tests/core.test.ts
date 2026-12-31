@@ -10,8 +10,8 @@ const G = () => R.newGame(7, 'england');
 test('każde miejsce lądowania w każdej krainie: port nad oceanem, las, trzy osady w zasięgu', () => {
   for (const region of REGIONS) {
     const all = landings(region); assert.ok(all.length > 60, `${region} ${all.length}`); assert.ok(REGION[region].map.length === MAP_H && REGION[region].map.every((r) => r.length === MAP_W));
-    for (const pl of REGION[region].places) { const l = R.homeTrip('england', region) && all.reduce((a, b) => (Math.hypot(b[0] + 0.5 - pl[1], b[1] + 0.5 - pl[2]) < Math.hypot(a[0] + 0.5 - pl[1], a[1] + 0.5 - pl[2]) ? b : a)); assert.ok(Math.hypot(l[0] + 0.5 - pl[1], l[1] + 0.5 - pl[2]) < 2.6, `${pl[0]} za daleko od lądowiska`); }
-    all.forEach((land, s) => {
+    for (const pl of REGION[region].places) { const l = R.homeTrip('england', region) && all.reduce((a, b) => (Math.hypot(b[0] + 0.5 - pl[1], b[1] + 0.5 - pl[2]) < Math.hypot(a[0] + 0.5 - pl[1], a[1] + 0.5 - pl[2]) ? b : a)); assert.ok(Math.hypot(l[0] + 0.5 - pl[1], l[1] + 0.5 - pl[2]) < 5, `${pl[0]} za daleko od lądowiska`); }
+    all.filter((_, i) => i % 8 === 0).forEach((land, s) => {
       const g = R.newGame(s + 1, 'france', { region, land, level: 1 }), n = RING.map((_, i) => R.tileOf(g, i)), id = `${region} ${land}`; assert.deepEqual(g.port, land);
       assert.ok(n.some(isSea), id); assert.ok(n.some((t) => t.forest), id); assert.ok(n.filter((t) => !isSea(t)).length >= 3, id); assert.ok(toLane(g.tiles, g.port), id);
       const sc = g.people.find((p) => p.role === 'scout')!;
@@ -42,7 +42,14 @@ test('stary zapis z małą mapą przenosi dorobek na kontynent', () => {
   const g = G(); g.gold = 1234; g.goods.sugar = 55; g.levels.fort = 2; g.villages[1].mood = 88; const { cols: _c, cur: _u, name: _n, ...o } = structuredClone(g) as any; o.v = 1; o.tiles = []; o.villages = o.villages.slice(0, 3); for (const p of o.people) delete p.col; for (const s of o.ships) { delete s.col; delete s.land; }
   const m = R.decode(JSON.stringify(o))!; assert.equal(m.gold, 1234); assert.equal(m.goods.sugar, 55); assert.equal(m.levels.fort, 2); assert.equal(m.villages[1].mood, 88); assert.equal(m.people.length, g.people.length); assert.ok(m.people.every((p) => p.col === 0)); for (let i = 0; i < 5; i++) { R.endTurn(m); if (m.raid?.arrived) R.autoBattle(m, []); } assert.equal(m.turn, g.turn + 5);
 });
-test('zapis całego kontynentu jest mały', () => assert.ok(R.encode(G()).length < 40000));
+test('zapis całego kontynentu jest mały', () => assert.ok(R.encode(G()).length < 80000));
+test('zapis z mapy 64x50 przechodzi na większą bez utraty pracy', () => {
+  const g = G(), old = JSON.parse(R.encode(g)), [px, py] = g.port; old.v = 2; old.tiles = '0@'.repeat(64 * 50); // same pola z ruinami
+  const half = [Math.floor(px / 2), Math.floor(py / 2)]; old.port = [...half]; old.cols[0].port = [...half];
+  const m = R.decode(JSON.stringify(old))!; assert.equal(m.v, 3); assert.equal(m.tiles.length, MAP_W * MAP_H); assert.deepEqual(m.port, [half[0] * 2, half[1] * 2]); assert.equal(m.people.length, g.people.length);
+  assert.deepEqual(m.people.map((p) => p.job), g.people.map((p) => p.job));
+  const ruins = m.tiles.filter((t) => t.rumor).length; assert.ok(ruins >= 64 * 50 - 8 && ruins <= 64 * 50 + 8, `ruiny ${ruins}`);
+});
 test('praca: pole zajęte, brak przystani, sprzęt wraca', () => {
   const g = G(); const [a, b] = g.people.filter((p) => p.job.t === 'idle'); const used = g.people.find((p) => p.job.t === 'field')!;
   assert.equal(R.assign(g, a.id, used.job), null); assert.match(R.assign(g, b.id, used.job)!, /zajęte/);

@@ -12,7 +12,7 @@ export function rnd(g: Game): number {
   g.rng = (g.rng + 0x6d2b79f5) >>> 0; const a = g.rng; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 /** Tura to rok, a mapa to kontynent, więc oddziały i statki robią kilka kroków za jeden punkt ruchu. */
-const LAND_PACE = 2, SEA_PACE = 3;
+const LAND_PACE = 3, SEA_PACE = 5;
 export const MAX_COLONIES = 8;
 
 // ------------------------------------------------------------------ kolonie
@@ -42,12 +42,12 @@ export function canFound(g: Game, p: Person): string | null {
   return toLane(g.tiles, [p.x, p.y]) ? null : 'Stąd nie wypłynie się na ocean';
 }
 /** Nazwa od najbliższego historycznego miasta, a gdy żadne nie pasuje, kolejna z listy państwa. */
-const townName = (g: Game, x: number, y: number) => { const free = REGION[g.region].towns.filter((t) => g.cols.every((c) => c.name !== t[0])), [p, d] = nearest(free, x, y); return d < 4.5 ? p[0] : TOWNS[g.nation].find((n) => g.cols.every((c) => c.name !== n) && !REGION[g.region].towns.some((t) => t[0] === n)) ?? p[0]; };
+const townName = (g: Game, x: number, y: number) => { const free = REGION[g.region].towns.filter((t) => g.cols.every((c) => c.name !== t[0])), [p, d] = nearest(free, x, y); return d < 9 ? p[0] : TOWNS[g.nation].find((n) => g.cols.every((c) => c.name !== n) && !REGION[g.region].towns.some((t) => t[0] === n)) ?? p[0]; };
 /** Zakłada kolonię i przenosi do niej gubernatora. */
 export function found(g: Game, id: number): string | null {
   const p = g.people.find((q) => q.id === id); if (!p) return 'Nie ma takiego osadnika'; const e = canFound(g, p); if (e) return e;
   const c = newColony(g.cols.length, townName(g, p.x, p.y), [p.x, p.y], { food: 40, lumber: 20, tools: 20 }), t = g.tiles[at(p.x, p.y)];
-  Object.assign(t, { forest: false, rumor: false, road: true }); if (t.t === 'hills' || t.t === 'marsh') t.t = 'plains'; g.cols.push(c); use(g, c.id); disarm(g, p); p.col = c.id; p.job = { t: 'idle' }; p.dest = null; p.work = 0; reveal(g, p.x, p.y, 2);
+  Object.assign(t, { forest: false, rumor: false, road: true }); if (t.t === 'hills' || t.t === 'marsh') t.t = 'plains'; g.cols.push(c); use(g, c.id); disarm(g, p); p.col = c.id; p.job = { t: 'idle' }; p.dest = null; p.work = 0; reveal(g, p.x, p.y, 3);
   for (const q of g.people) if (q.job.t === 'unit' && q !== p && inPort(g, q)) q.col = c.id;
   log(g, `Założono kolonię ${c.name}.`); return null;
 }
@@ -95,7 +95,7 @@ export function newGame(seed: number, nation: Nation, trip: Trip = homeTrip(nati
   };
   if (nation === 'france') villages.forEach((v) => (v.mood = 75));
   g.pool = [recruit(g), recruit(g), recruit(g)];
-  reveal(g, port[0], port[1], 3); g.stats.explored = 0;
+  reveal(g, port[0], port[1], 4); g.stats.explored = 0;
   const lumberTile = RING.findIndex(([dx, dy]) => tiles[at(port[0] + dx, port[1] + dy)].forest);
   const best = RING.map(([dx, dy], i) => ({ i, f: i === lumberTile ? -1 : isSea(tileOf(g, i)) ? -1 : (TERRAIN[tileOf(g, i).t][tileOf(g, i).forest ? 'forest' : 'open']?.food ?? 0) })).sort((a, b) => b.f - a.f);
   person(g, 'farmer', 'free', { t: 'field', i: best[0].i, good: 'food' });
@@ -303,9 +303,9 @@ export const villageValue = (g: Game, k: Good) => (g.price[k] + ask(g, k)) / 2 *
 export const dealHere = (g: Game) => (g.deal && g.deal.col === g.cur ? g.deal : null);
 const nearCol = (g: Game, v: { x: number; y: number }, c: { port: [number, number] }, n: number) => Math.max(Math.abs(v.x - c.port[0]), Math.abs(v.y - c.port[1])) <= n;
 /** Osady w okolicy tej kolonii, od najbliższej. */
-export const neighbours = (g: Game) => g.villages.filter((v) => nearCol(g, v, { port: g.port }, 10)).sort((a, b) => Math.hypot(a.x - g.port[0], a.y - g.port[1]) - Math.hypot(b.x - g.port[0], b.y - g.port[1]));
+export const neighbours = (g: Game) => g.villages.filter((v) => nearCol(g, v, { port: g.port }, 14)).sort((a, b) => Math.hypot(a.x - g.port[0], a.y - g.port[1]) - Math.hypot(b.x - g.port[0], b.y - g.port[1]));
 export function makeDeal(g: Game): Deal | null {
-  const vs = g.villages.filter((v) => v.mood >= 25 && nearCol(g, v, { port: g.port }, 10)); if (!vs.length) return null;
+  const vs = g.villages.filter((v) => v.mood >= 25 && nearCol(g, v, { port: g.port }, 14)); if (!vs.length) return null;
   const v = pick(g, vs), good = v.wants.find((k) => g.goods[k] >= 20 && (k !== 'tools' || g.goods.tools >= 60));
   if (good && rnd(g) < 0.75) {
     const qty = Math.min(100, Math.floor(g.goods[good] / 20) * 20), worth = qty * villageValue(g, good) * (0.8 + v.mood / 250);
@@ -361,7 +361,7 @@ function board(g: Game, p: Person, x: number, y: number, ev: Ev[]): string | nul
 }
 function walk(g: Game, p: Person, ev: Ev[]) {
   step(g, p, false, (x, y) => {
-    reveal(g, x, y, p.role === 'scout' ? 2 : 1);
+    reveal(g, x, y, p.role === 'scout' ? 3 : 2);
     const t = g.tiles[at(x, y)];
     if (t.rumor) { t.rumor = false; rumor(g, p, ev); if (!g.people.includes(p)) return false; }
     const v = g.villages.find((q) => q.x === x && q.y === y); if (v) { visit(g, p, v.id, ev); return false; }
@@ -409,7 +409,7 @@ export function orderWagon(g: Game, id: number, x: number, y: number, ev: Ev[] =
 }
 function roll(g: Game, w: Wagon, ev: Ev[]) {
   step(g, w, false, (x, y) => {
-    reveal(g, x, y, 1); const c = colAt(g, x, y); if (c && w.dest === null) { w.col = c.id; if (bagSum(w.cargo)) { for (const k of GOODS) c.goods[k] += w.cargo[k] ?? 0; w.cargo = {}; ev.push({ kind: 'good', text: `Wóz dotarł do ${c.name} z ładunkiem.` }); } }
+    reveal(g, x, y, 2); const c = colAt(g, x, y); if (c && w.dest === null) { w.col = c.id; if (bagSum(w.cargo)) { for (const k of GOODS) c.goods[k] += w.cargo[k] ?? 0; w.cargo = {}; ev.push({ kind: 'good', text: `Wóz dotarł do ${c.name} z ładunkiem.` }); } }
     const v = g.villages.find((q) => q.x === x && q.y === y);
     if (v && bagSum(w.cargo)) {
       let sum = 0; for (const k of GOODS) if (w.cargo[k]) { sum += Math.round(w.cargo[k]! * villageValue(g, k) * (0.75 + v.mood / 250)); w.cargo[k] = 0; }
@@ -437,7 +437,7 @@ function landing(g: Game, s: Ship, x: number, y: number, ev: Ev[]): string | nul
 }
 function sail(g: Game, s: Ship, ev: Ev[]) {
   step(g, s, true, (x, y) => {
-    reveal(g, x, y, 1); const c = colAt(g, x, y); s.where = c ? 'port' : 'map';
+    reveal(g, x, y, 2); const c = colAt(g, x, y); s.where = c ? 'port' : 'map';
     if (c) { s.col = c.id; if (s.people.length) { ev.push({ kind: 'ship', text: `${s.name}: ludzie schodzą na ląd w ${c.name}.` }); ashore(g, s); } else ev.push({ kind: 'ship', text: `${s.name} stoi przy molo: ${c.name}.` }); }
     if (g.raid && !g.raid.arrived && Math.abs(g.raid.x - x) <= 1 && Math.abs(g.raid.y - y) <= 1) { seaFight(g, s, ev); return false; }
     if (g.tiles[at(x, y)].t === 'lane' && !g.war && !s.dest) { s.where = 'toEurope'; s.eta = 1; ev.push({ kind: 'ship', text: `${s.name} wchodzi na szlak do Europy.` }); return false; }
@@ -445,7 +445,7 @@ function sail(g: Game, s: Ship, ev: Ev[]) {
   });
   if (s.land && !s.dest && s.where === 'map') {
     const [x, y] = s.land; s.land = null; if (Math.abs(s.x - x) > 1 || Math.abs(s.y - y) > 1) return;
-    for (const p of s.people) { p.x = x; p.y = y; p.job = { t: 'unit' }; p.dest = null; p.mp = 0; g.people.push(p); } s.people = []; reveal(g, x, y, 2); const t = g.tiles[at(x, y)]; t.rumor = false;
+    for (const p of s.people) { p.x = x; p.y = y; p.job = { t: 'unit' }; p.dest = null; p.mp = 0; g.people.push(p); } s.people = []; reveal(g, x, y, 3); const t = g.tiles[at(x, y)]; t.rumor = false;
     ev.push({ kind: 'ship', text: `${s.name} wysadza ludzi na brzeg. Możesz tu założyć kolonię.` });
   }
 }
@@ -508,7 +508,7 @@ function colonyYear(g: Game, ev: Ev[]): Flow {
   // 1. produkcja
   const f = flow(g); for (const k of GOODS) g.goods[k] += f.d[k]; g.hammers += f.hammers;
   if (g.goods.food < 0) {
-    const friend = g.villages.find((v) => v.mood > 60 && v.met && nearCol(g, v, { port: g.port }, 10)); g.goods.food = 0;
+    const friend = g.villages.find((v) => v.mood > 60 && v.met && nearCol(g, v, { port: g.port }, 14)); g.goods.food = 0;
     if (friend && rnd(g) < 0.6) { g.goods.food = 30; ev.push({ kind: 'good', text: `Głód! ${friend.name} dzieli się kukurydzą.` }); } else { const p = folk(g).reverse().find((q) => q.job.t !== 'unit'); if (p && folk(g).length > (g.cur ? 1 : 3)) { g.people = g.people.filter((q) => q !== p); ev.push({ kind: 'bad', text: `Głód! ${p.name} opuszcza kolonię.` }); log(g, 'Głód w kolonii.'); } else ev.push({ kind: 'bad', text: 'Głód! Skieruj ludzi do upraw.' }); }
   } else if (g.goods.food >= FOOD_FOR_CHILD) { g.goods.food -= FOOD_FOR_CHILD; person(g, null); ev.push({ kind: 'good', text: 'Zapasy żywności przyciągnęły nowego osadnika.' }); }
   // 2. budowa
@@ -560,7 +560,7 @@ export function endTurn(g: Game): Ev[] {
   for (const p of [...g.people]) if (p.job.t === 'unit') { p.mp = landMoves(p); if (p.dest) walk(g, p, ev); }
   for (const w of g.wagons) { w.mp = ROLE.wagon.moves * LAND_PACE; if (w.dest) roll(g, w, ev); }
   // 9. sąsiedzi
-  for (const v of g.villages) if (g.cols.some((c) => nearCol(g, v, c, 10))) mood(g, v.id, has(g, 'casas') ? 0.3 : g.people.length > 10 ? -0.8 : -0.3);
+  for (const v of g.villages) if (g.cols.some((c) => nearCol(g, v, c, 14))) mood(g, v.id, has(g, 'casas') ? 0.3 : g.people.length > 10 ? -0.8 : -0.3);
   const angry = g.villages.find((v) => v.mood < 15); if (angry && rnd(g) < 0.25) { const k = GOODS.reduce((a, b) => (g.goods[b] > g.goods[a] ? b : a)); const n = Math.floor(g.goods[k] / 2); g.goods[k] -= n; angry.mood += 12; ev.push({ kind: 'bad', text: `${angry.tribe} zabiera z magazynu ${GOOD[k].name.toLowerCase()}: ${n}.` }); }
   // wysłannik czeka 2-3 lata, żeby zdążyć zejść do namiotu
   if (g.deal && g.turn >= g.nextEnvoy - 1) { const n = g.villages[g.deal.village].name; refuseDeal(g); ev.push({ kind: 'info', text: `Wysłannik osady ${n} nie doczekał się rozmowy i odszedł.` }); }
@@ -579,12 +579,14 @@ export function endTurn(g: Game): Ev[] {
 }
 function spawnRaid(g: Game, kind: 'pirates' | 'royal', ships: number, troops: number, ev: Ev[]) {
   // częściej celem jest największa kolonia; wróg pojawia się kilka lat drogi od niej
-  const big = g.cols.reduce((a, b) => (folk(g, b.id).length > folk(g, a.id).length ? b : a)), c = rnd(g) < 0.65 ? big : pick(g, g.cols), way = toLane(g.tiles, c.port) ?? [], [x, y] = way[Math.min(way.length - 1, 13)] ?? c.port;
+  const big = g.cols.reduce((a, b) => (folk(g, b.id).length > folk(g, a.id).length ? b : a)), c = rnd(g) < 0.65 ? big : pick(g, g.cols), way = toLane(g.tiles, c.port) ?? [], [x, y] = way[Math.min(way.length - 1, 20)] ?? c.port;
   g.raid = { kind, ships, troops, x, y, arrived: false, col: c.id }; const to = g.cols.length > 1 ? ` Cel: ${c.name}.` : '';
   const t = kind === 'royal' ? `Flota królewska na horyzoncie: ${ships} okręty.${to}` : `Piraci na horyzoncie! Okręty: ${ships}.${to}`; ev.push({ kind: 'raid', text: t }); log(g, t);
 }
 function advanceRaid(g: Game, ev: Ev[]) {
-  const r = g.raid!, c = g.cols[r.col]; for (let i = 0; i < 6 && !r.arrived; i++) { const path = findPath(g.tiles, [r.x, r.y], c.port, true, () => 1, ports(g)); if (!path || path.length <= 1) { r.arrived = true; break; } [r.x, r.y] = path[0]; if (path.length <= 2) r.arrived = true; }
+  // droga liczona raz na turę: na dużej mapie szukanie jej przy każdym kroku przycinałoby gogle
+  const r = g.raid!, c = g.cols[r.col], path = findPath(g.tiles, [r.x, r.y], c.port, true, () => 1, ports(g));
+  if (!path || path.length <= 1) r.arrived = true; else { const k = Math.min(9, path.length - 1); [r.x, r.y] = path[k - 1]; if (path.length - k <= 1) r.arrived = true; }
   if (r.arrived) use(g, c.id); // gubernator staje na murach zaatakowanej kolonii
   ev.push({ kind: 'raid', text: r.arrived ? (g.cols.length > 1 ? `Wróg w zatoce: ${c.name}! Do dział!` : 'Wróg wpłynął do zatoki! Do dział!') : 'Wrogie żagle są coraz bliżej.' });
 }
@@ -617,9 +619,24 @@ export function encode(g: Game) { store(g); return JSON.stringify({ ...g, tiles:
 export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
-    const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
+    const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v === 2) upscale(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
     const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); return g;
   } catch { return null; }
+}
+/** Zapis z mapy 64x50: każde pole staje się kwadratem 2x2, a otoczenie portów zostaje bez zmian, żeby praca na polach (numer w RING) się nie zmieniła. */
+function upscale(o: any) {
+  if (o.tiles.length !== 64 * 50 * 2) return;
+  const old = o.tiles as string, cell = (x: number, y: number) => old.slice((y * 64 + x) * 2, (y * 64 + x) * 2 + 2), next: string[] = [];
+  // ruiny (bit 16) zostają tylko w jednym z czterech pól, żeby nie było ich cztery razy więcej
+  const bare = (c: string) => c[0] + String.fromCharCode(48 + ((c.charCodeAt(1) - 48) & ~16));
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) next.push((x | y) & 1 ? bare(cell(x >> 1, y >> 1)) : cell(x >> 1, y >> 1));
+  const ports: [number, number][] = o.cols.map((c: Colony) => [...c.port]);
+  for (const [px, py] of ports) for (const [dx, dy] of RING) if (inside(2 * px + dx, 2 * py + dy)) next[at(2 * px + dx, 2 * py + dy)] = cell(px + dx, py + dy);
+  const people: Person[] = [...o.people, ...o.ships.flatMap((s: Ship) => s.people)];
+  const twice = (q: [number, number] | null) => { if (q) { q[0] *= 2; q[1] *= 2; } };
+  for (const c of o.cols) twice(c.port); twice(o.port); if (o.raid) { o.raid.x *= 2; o.raid.y *= 2; }
+  for (const q of [...people, ...o.ships, ...o.wagons, ...o.villages]) { q.x *= 2; q.y *= 2; twice(q.dest); twice(q.land); }
+  o.tiles = next.join(''); o.v = SAVE_VERSION;
 }
 /** Zapis sprzed mapy kontynentu: dorobek kolonii zostaje, port trafia na nową mapę. */
 function migrate(o: any): Game {
