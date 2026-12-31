@@ -5,9 +5,17 @@ export interface Land {
   name: string; to: string; text: string; trade: string; voyage: 1 | 2; gold: number;
   places: Geo[]; /** Dodatkowe nazwy kolonii poza znanymi miejscami. */ towns: Geo[]; near: VillageDef[]; far: [lon: number, lat: number, d: VillageDef][];
 }
-export type NewId = 'central' | 'south' | 'mideast' | 'china' | 'japan' | 'australia' | 'oceania';
+export type NewId = 'caribbean' | 'central' | 'south' | 'mideast' | 'china' | 'japan' | 'australia' | 'oceania';
 
 export const LANDS: Record<NewId, Land> = {
+  caribbean: {
+    name: 'Karaiby', to: 'na Karaiby', voyage: 1, gold: 0, trade: 'Cukier, tytoń, bawełna',
+    text: 'Setki wysp, cukier i rum. Tłoczne morze, na którym łatwo o piratów.',
+    places: [['Kuba', -81.5, 23], ['Hispaniola', -70.5, 19.5], ['Santiago', -76.3, 20.6], ['Kartagena', -75.5, 10.4], ['Wenezuela', -67, 10.5], ['Panama', -79.7, 9.5], ['Honduras', -85, 15.8], ['Floryda', -81, 26]],
+    towns: [['Hawana', -82.4, 23], ['Santo Domingo', -69.9, 18.5], ['Port Royal', -76.8, 18], ['Portobelo', -79.7, 9.5], ['Maracaibo', -71.6, 10.6], ['Trujillo', -86, 15.9]],
+    near: [['Muszlana Plaża', 'Lud Zatoki', ['cloth', 'rum', 'trade'], 'sugar', 'sugarP', false], ['Biała Piramida', 'Lud Dżungli', ['cloth', 'tools', 'horses'], 'cotton', 'cottonP', true], ['Dym nad Górą', 'Lud Słońca', ['tools', 'horses', 'muskets'], 'silver', 'silverM', true]],
+    far: [[-82, 22.6, ['Zielona Dolina', 'Lud Zatoki', ['cloth','tools','trade'], 'tobacco', 'tobaccoP', true]], [-78.5, 21.8, ['Palmowy Krąg', 'Lud Zatoki', ['rum','cloth','tools'], 'sugar', 'sugarP', false]], [-75.8, 20.3, ['Kamienna Zatoka', 'Lud Zatoki', ['tools','muskets','trade'], 'food', 'fisher', false]], [-71.5, 19.2, ['Czerwona Grań', 'Lud Zatoki', ['trade','tools','muskets'], 'sugar', 'preacher', false]], [-69.2, 18.8, ['Muszlana Laguna', 'Lud Zatoki', ['cloth','coats','tools'], 'cotton', 'cottonP', false]], [-77.5, 18.2, ['Błękitny Szczyt', 'Lud Zatoki', ['cloth','trade','food'], 'tobacco', 'scout', false]], [-85.3, 14.8, ['Jaguarowy Las', 'Lud Dżungli', ['tools','muskets','rum'], 'lumber', 'lumberjack', false]], [-83.8, 11, ['Orli Grzbiet', 'Lud Gór', ['coats','trade','tools'], 'food', 'farmer', false]], [-79.8, 8.8, ['Złoty Przesmyk', 'Lud Dżungli', ['cloth','tools','horses'], 'silver', 'silverM', true]], [-74.5, 9, ['Zielony Próg', 'Lud Dżungli', ['tools','cloth','trade'], 'tobacco', 'tobaccoP', true]], [-69, 9.5, ['Rozlewiska', 'Lud Rzeki', ['tools','cloth','muskets'], 'food', 'fisher', false]], [-63, 9.3, ['Długi Bród', 'Lud Rzeki', ['tools','trade','cloth'], 'cotton', 'fisher', false]], [-81.5, 27.3, ['Bagienne Ognie', 'Lud Zatoki', ['rum','trade','coats'], 'furs', 'trapper', false]]],
+  },
   central: {
     name: 'Ameryka Środkowa', to: 'do Ameryki Środkowej', voyage: 1, gold: 0, trade: 'Cukier, tytoń, srebro',
     text: 'Wyspy cukru i dżungle przesmyku. Ciepłe morze pełne żagli i piratów.',
