@@ -8,8 +8,8 @@ export type Klass = 'free' | 'servant' | 'criminal' | 'convert';
 export type Job = { t: 'idle' } | { t: 'field'; i: number; good: Good } | { t: 'b'; b: BuildingId } | { t: 'unit' };
 export interface Person { id: number; name: string; klass: Klass; skill: Skill | null; job: Job; role: Role; x: number; y: number; dest: [number, number] | null; mp: number; work: number; study: number; /** Kolonia, do której należy. */ col: number }
 export type Bag = Partial<Record<Good, number>>;
-/** where: port = przy molo, map = na morzu, toEurope/europe/fromEurope = rejs. */
-export interface Ship { id: number; type: ShipType; name: string; where: 'port' | 'map' | 'toEurope' | 'fromEurope'; x: number; y: number; dest: [number, number] | null; mp: number; eta: number; cargo: Bag; people: Person[]; orders: Orders; arrived: boolean; auto: boolean; report: string[]; /** Port macierzysty. */ col: number; /** Pole, na które wysadzi ludzi. */ land: [number, number] | null }
+/** where: port = przy molo, map = na morzu, europe = czeka w porcie w Europie, toEurope/fromEurope = rejs. */
+export interface Ship { id: number; type: ShipType; name: string; where: 'port' | 'map' | 'toEurope' | 'europe' | 'fromEurope'; x: number; y: number; dest: [number, number] | null; mp: number; eta: number; cargo: Bag; people: Person[]; orders: Orders; arrived: boolean; auto: boolean; report: string[]; /** Port macierzysty. */ col: number; /** Pole, na które wysadzi ludzi. */ land: [number, number] | null }
 export interface Orders { buy: Bag; recruits: number[]; train: Skill | null }
 export interface Wagon { id: number; x: number; y: number; dest: [number, number] | null; mp: number; cargo: Bag; back: boolean; col: number }
 export interface Village { id: number; name: string; tribe: string; x: number; y: number; wants: Good[]; gives: Good; teaches: Skill; mood: number; met: boolean; taught: boolean; capital: boolean }
