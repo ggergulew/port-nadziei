@@ -1,3 +1,4 @@
+import { notes, pitch, SONGS } from '../src/songs';
 import { setWorld } from '../src/core/worldgen';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -123,6 +124,13 @@ test('kampanie: stan zawsze poprawny, aktywny gracz wygrywa, bierny nie ginie od
 });
 
 test('Portugalia: statki płyną dalej', () => { const pt = R.newGame(1, 'portugal'), es = R.newGame(1, 'spain'); assert.ok(pt.ships[0].mp > es.ships[0].mp); });
+
+test('muzyka: nuty są poprawne, a takty zgadzają się z akordami', () => {
+  for (const s of SONGS) {
+    const l = notes(s); for (const [n, d] of l) { assert.ok(n === '-' || Number.isFinite(pitch(n)), n); assert.ok(d > 0); }
+    assert.equal(l.reduce((a, q) => a + q[1], 0), s.skip + s.chords.split(' ').length * s.bar);
+  }
+});
 
 test('losowy świat: ten sam seed daje tę samą mapę i zawsze da się w nim zacząć', () => {
   for (let s = 1; s <= 30; s++) {
