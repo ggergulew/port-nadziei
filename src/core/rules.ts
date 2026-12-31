@@ -2,6 +2,7 @@
 import { BUILDING, BUILDINGS, FATHER, FATHERS, FIELD_SKILL, GOOD, GOODS, NAMES, NATION, ROLE, SHIP, SKILL, TERRAIN, TOWNS, type BuildingId, type FatherId, type Good, type Nation, type Role, type ShipType, type Skill } from './data';
 import { at, findPath, inside, isSea, landingNear, makeMap, RING, toLane } from './map';
 import { setWorld } from './worldgen';
+import { makeRivals, meetRival, rivalTownAt, rivalsYear } from './rivals';
 import { HOME_PLACE, nearest, REGION, type RegionId } from './regions';
 import { MAP_H, MAP_W, SAVE_VERSION, type Bag, type Colony, type Deal, type Level, type Ev, type Game, type Job, type Person, type Recruit, type Ship, type Tile, type Wagon } from './state';
 
@@ -38,6 +39,7 @@ export function canFound(g: Game, p: Person): string | null {
   if (p.job.t !== 'unit') return 'Kolonię zakłada ktoś, kto wyruszył przez bramę';
   if (g.war) return 'W czasie wojny nie zakłada się kolonii'; if (g.cols.length >= MAX_COLONIES) return 'Nie zarządzisz większą liczbą kolonii';
   if (g.cols.some((c) => Math.max(Math.abs(c.port[0] - p.x), Math.abs(c.port[1] - p.y)) < 3)) return 'Za blisko innej kolonii: odejdź na 3 pola';
+  if (g.rivals.some((r) => r.towns.some((t) => Math.max(Math.abs(t.x - p.x), Math.abs(t.y - p.y)) < 3))) return 'Za blisko obcego miasta';
   if (g.villages.some((v) => v.x === p.x && v.y === p.y)) return 'Tu już ktoś mieszka'; if (isSea(t)) return 'Kolonię zakłada się na lądzie'; if (t.t === 'mountains') return 'W górach nie stanie miasto';
   if (!RING.some(([dx, dy]) => inside(p.x + dx, p.y + dy) && isSea(g.tiles[at(p.x + dx, p.y + dy)]))) return 'Kolonia potrzebuje wybrzeża';
   return toLane(g.tiles, [p.x, p.y]) ? null : 'Stąd nie wypłynie się na ocean';
@@ -92,11 +94,12 @@ export function newGame(seed: number, nation: Nation, trip: Trip = homeTrip(nati
     cols: [first], cur: 0, name: first.name, goods: first.goods, gold: [700, 400, 250][level] + REGION[region].gold, hammers: 0, build: 'fort', levels: first.levels, artillery: 1,
     price: Object.fromEntries(GOODS.map((k) => [k, GOOD[k].bid])) as Record<Good, number>, vol: zero(), tax: 0, localTax: 0, boycott: [], demand: null, nextTax: 11,
     export: first.export,
-    crosses: 0, immigrants: 0, docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: [12, 7, 5][level], war: null, over: null, log: [],
+    crosses: 0, immigrants: 0, rivals: [], others: [], docks: [], pool: [], bells: 0, sol: 0, solPts: 0, fathers: [], offer: [], deal: null, nextEnvoy: 2, raid: null, nextRaid: [12, 7, 5][level], war: null, over: null, log: [],
     stats: { traded: 0, deals: 0, battles: 0, explored: 0, moved: 0, manifests: 0, built: 0 },
   };
   if (nation === 'france') villages.forEach((v) => (v.mood = 75));
   g.pool = [recruit(g), recruit(g), recruit(g)];
+  makeRivals(g);
   reveal(g, port[0], port[1], 4); g.stats.explored = 0;
   const lumberTile = RING.findIndex(([dx, dy]) => tiles[at(port[0] + dx, port[1] + dy)].forest);
   const best = RING.map(([dx, dy], i) => ({ i, f: i === lumberTile ? -1 : isSea(tileOf(g, i)) ? -1 : (TERRAIN[tileOf(g, i).t][tileOf(g, i).forest ? 'forest' : 'open']?.food ?? 0) })).sort((a, b) => b.f - a.f);
@@ -371,6 +374,7 @@ function walk(g: Game, p: Person, ev: Ev[]) {
     const t = g.tiles[at(x, y)];
     if (t.rumor) { t.rumor = false; rumor(g, p, ev); if (!g.people.includes(p)) return false; }
     const v = g.villages.find((q) => q.x === x && q.y === y); if (v) { visit(g, p, v.id, ev); return false; }
+    if (meetRival(g, p, x, y, ev)) return false;
     if (p.role === 'pioneer' && !p.dest) improve(g, p, t, ev);
     return true;
   });
@@ -436,7 +440,7 @@ export function orderShip(g: Game, id: number, x: number, y: number, ev: Ev[] = 
 /** Rozkaz „wysadź ludzi na ten brzeg”: statek płynie na najbliższe pole morza obok. */
 function landing(g: Game, s: Ship, x: number, y: number, ev: Ev[]): string | null {
   if (!s.people.length) return 'Statki pływają tylko po morzu. Żeby wysadzić ludzi na brzeg, najpierw weź kogoś na pokład';
-  if (g.villages.some((v) => v.x === x && v.y === y)) return 'Tu już ktoś mieszka. Wysadź ludzi obok';
+  if (g.villages.some((v) => v.x === x && v.y === y) || rivalTownAt(g, x, y)) return 'Tu już ktoś mieszka. Wysadź ludzi obok';
   let best: [number, number] | null = null, len = 1e9;
   for (const [dx, dy] of RING) { const a = x + dx, b = y + dy; if (!inside(a, b) || g.tiles[at(a, b)].t !== 'ocean') continue; if (a === s.x && b === s.y) { best = [a, b]; len = 0; break; } const q = findPath(g.tiles, [s.x, s.y], [a, b], true, () => 1, ports(g)); if (q && q.length < len) { len = q.length; best = [a, b]; } }
   if (!best) return 'Statek tam nie dopłynie'; s.land = [x, y]; s.dest = len ? best : null; sail(g, s, ev); return null;
@@ -565,6 +569,7 @@ export function endTurn(g: Game): Ev[] {
   // 8. oddziały i wozy
   for (const p of [...g.people]) if (p.job.t === 'unit') { p.mp = landMoves(p); if (p.dest) walk(g, p, ev); }
   for (const w of g.wagons) { w.mp = ROLE.wagon.moves * LAND_PACE; if (w.dest) roll(g, w, ev); }
+  rivalsYear(g, ev);
   // 9. sąsiedzi
   for (const v of g.villages) if (g.cols.some((c) => nearCol(g, v, c, 14))) mood(g, v.id, has(g, 'casas') ? 0.3 : g.people.length > 10 ? -0.8 : -0.3);
   const angry = g.villages.find((v) => v.mood < 15); if (angry && rnd(g) < 0.25) { const k = GOODS.reduce((a, b) => (g.goods[b] > g.goods[a] ? b : a)); const n = Math.floor(g.goods[k] / 2); g.goods[k] -= n; angry.mood += 12; ev.push({ kind: 'bad', text: `${angry.tribe} zabiera z magazynu ${GOOD[k].name.toLowerCase()}: ${n}.` }); }
@@ -630,7 +635,7 @@ export function decode(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s); if (o.v === 1) return migrate(o); if (o.v === 2) upscale(o); if (o.v !== SAVE_VERSION || typeof o.tiles !== 'string' || o.tiles.length !== MAP_W * MAP_H * 2 || !o.people || !o.cols?.[o.cur]) return null;
-    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); return g;
+    const g = { ...o, tiles: unpackTiles(o.tiles), region: o.region ?? 'america', level: o.level ?? 1 } as Game; relink(g); if (g.region === 'random') setWorld(g.seed); if (!g.rivals) { g.others = []; makeRivals(g); } return g;
   } catch { return null; }
 }
 /** Zapis z mapy 64x50: każde pole staje się kwadratem 2x2, a otoczenie portów zostaje bez zmian, żeby praca na polach (numer w RING) się nie zmieniła. */

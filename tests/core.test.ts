@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FATHERS, type Good } from '../src/core/data';
 import * as R from '../src/core/rules';
+import { meetRival, rivalsYear } from '../src/core/rivals';
 import { REGION, REGIONS } from '../src/core/regions';
 import { at, findPath, isSea, landings, RING, toLane } from '../src/core/map';
 import { MAP_H, MAP_W, type Game, type Person } from '../src/core/state';
@@ -150,4 +151,12 @@ test('cele: każdy ma wskazówkę, a droga do niepodległości liczy braki', () 
   const g = G(); assert.ok(R.GOALS.every((q) => q.how.length > 20)); assert.equal(R.currentGoal(g), R.GOALS[0]);
   g.sol = 50; g.levels.fort = 2; assert.deepEqual(R.readiness(g).map(([, a, b]) => a >= b), [true, true, false]);
   assert.equal(R.yearsLeft(g), R.LAST_TURN);
+});
+
+test('mocarstwa: trzy inne państwa, atak wywołuje wojnę, pokój kosztuje, stary zapis dostaje rywali', () => {
+  const g = G(); calm(g); assert.equal(g.rivals.length, 3); assert.ok(g.rivals.every((r) => r.nation !== 'england'));
+  const r = g.rivals[0], t = r.towns[0], p = g.people.find((q) => q.role === 'soldier')!; assert.ok(meetRival(g, p, t.x, t.y, [])); assert.ok(r.war);
+  const s = g.people.find((q) => q.job.t === 'idle')!; g.gold = 500; meetRival(g, s, t.x, t.y, []); if (r.towns.length) assert.ok(!r.war);
+  g.rivals[1].war = true; const u = g.rivals[1].towns[0]; u.x = g.port[0]; u.y = g.port[1]; g.turn = 4; g.gold = 500; g.artillery = 0; const ev: any[] = []; rivalsYear(g, ev); assert.ok(ev.length); assert.equal(g.others.length, 0);
+  const old = JSON.parse(R.encode(g)); delete old.rivals; delete old.others; assert.equal(R.decode(JSON.stringify(old))!.rivals.length, 3);
 });
